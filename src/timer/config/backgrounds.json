@@ -1,0 +1,353 @@
+[
+  {
+    "id": "classic-ivory",
+    "name": "Classic Ivory",
+    "category": "Classic",
+    "thumbnail": "/backgrounds/classic-ivory.png",
+    "image": "/backgrounds/classic-ivory.png",
+    "favorite": false,
+    "sortOrder": 1
+  },
+  {
+    "id": "royal-violet",
+    "name": "Royal Violet",
+    "category": "Royal",
+    "thumbnail": "/backgrounds/royal-violet.png",
+    "image": "/backgrounds/royal-violet.png",
+    "favorite": false,
+    "sortOrder": 2
+  },
+  {
+    "id": "scripture-dawn",
+    "name": "Scripture Dawn",
+    "category": "Scripture",
+    "thumbnail": "/backgrounds/scripture-dawn.png",
+    "image": "/backgrounds/scripture-dawn.png",
+    "favorite": false,
+    "sortOrder": 3
+  },
+  {
+    "id": "blue-horizon",
+    "name": "Blue Horizon",
+    "category": "Blue",
+    "thumbnail": "/backgrounds/blue-horizon.png",
+    "image": "/backgrounds/blue-horizon.png",
+    "favorite": false,
+    "sortOrder": 4
+  },
+  {
+    "id": "golden-light",
+    "name": "Golden Light",
+    "category": "Gold",
+    "thumbnail": "/backgrounds/golden-light.png",
+    "image": "/backgrounds/golden-light.png",
+    "favorite": false,
+    "sortOrder": 5
+  },
+  {
+    "id": "brown-parchment",
+    "name": "Brown Parchment",
+    "category": "Brown",
+    "thumbnail": "/backgrounds/brown-parchment.png",
+    "image": "/backgrounds/brown-parchment.png",
+    "favorite": false,
+    "sortOrder": 6
+  },
+  {
+    "id": "green-meadow",
+    "name": "Green Meadow",
+    "category": "Green",
+    "thumbnail": "/backgrounds/green-meadow.png",
+    "image": "/backgrounds/green-meadow.png",
+    "favorite": false,
+    "sortOrder": 7
+  },
+  {
+    "id": "space-nebula",
+    "name": "Space Nebula",
+    "category": "Space",
+    "thumbnail": "/backgrounds/space-nebula.png",
+    "image": "/backgrounds/space-nebula.png",
+    "favorite": false,
+    "sortOrder": 8
+  },
+  {
+    "id": "minimal-slate",
+    "name": "Minimal Slate",
+    "category": "Minimal",
+    "thumbnail": "/backgrounds/minimal-slate.png",
+    "image": "/backgrounds/minimal-slate.png",
+    "favorite": false,
+    "sortOrder": 9
+  },
+  {
+    "id": "imported-1",
+    "name": "Imported Background 1",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_19_19%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_19_19%20AM.png",
+    "favorite": false,
+    "sortOrder": 100
+  },
+  {
+    "id": "imported-2",
+    "name": "Imported Background 2",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_20_36%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_20_36%20AM.png",
+    "favorite": false,
+    "sortOrder": 101
+  },
+  {
+    "id": "imported-3",
+    "name": "Imported Background 3",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_23_49%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_23_49%20AM.png",
+    "favorite": false,
+    "sortOrder": 102
+  },
+  {
+    "id": "imported-4",
+    "name": "Imported Background 4",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_25_22%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_25_22%20AM.png",
+    "favorite": false,
+    "sortOrder": 103
+  },
+  {
+    "id": "imported-5",
+    "name": "Imported Background 5",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_26_28%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_26_28%20AM.png",
+    "favorite": false,
+    "sortOrder": 104
+  },
+  {
+    "id": "imported-6",
+    "name": "Imported Background 6",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_27_50%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_27_50%20AM.png",
+    "favorite": false,
+    "sortOrder": 105
+  },
+  {
+    "id": "imported-7",
+    "name": "Imported Background 7",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_30_08%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_30_08%20AM.png",
+    "favorite": false,
+    "sortOrder": 106
+  },
+  {
+    "id": "imported-8",
+    "name": "Imported Background 8",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_31_14%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_31_14%20AM.png",
+    "favorite": false,
+    "sortOrder": 107
+  },
+  {
+    "id": "imported-9",
+    "name": "Imported Background 9",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_33_31%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_33_31%20AM.png",
+    "favorite": false,
+    "sortOrder": 108
+  },
+  {
+    "id": "imported-10",
+    "name": "Imported Background 10",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_34_27%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_34_27%20AM.png",
+    "favorite": false,
+    "sortOrder": 109
+  },
+  {
+    "id": "imported-11",
+    "name": "Imported Background 11",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_35_31%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_35_31%20AM.png",
+    "favorite": false,
+    "sortOrder": 110
+  },
+  {
+    "id": "imported-12",
+    "name": "Imported Background 12",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_36_21%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_36_21%20AM.png",
+    "favorite": false,
+    "sortOrder": 111
+  },
+  {
+    "id": "imported-13",
+    "name": "Imported Background 13",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_37_17%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_37_17%20AM.png",
+    "favorite": false,
+    "sortOrder": 112
+  },
+  {
+    "id": "imported-14",
+    "name": "Imported Background 14",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_38_20%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_38_20%20AM.png",
+    "favorite": false,
+    "sortOrder": 113
+  },
+  {
+    "id": "imported-15",
+    "name": "Imported Background 15",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_39_14%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_39_14%20AM.png",
+    "favorite": false,
+    "sortOrder": 114
+  },
+  {
+    "id": "imported-16",
+    "name": "Imported Background 16",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_41_07%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_41_07%20AM.png",
+    "favorite": false,
+    "sortOrder": 115
+  },
+  {
+    "id": "imported-17",
+    "name": "Imported Background 17",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_42_06%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_42_06%20AM.png",
+    "favorite": false,
+    "sortOrder": 116
+  },
+  {
+    "id": "imported-18",
+    "name": "Imported Background 18",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_44_25%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_44_25%20AM.png",
+    "favorite": false,
+    "sortOrder": 117
+  },
+  {
+    "id": "imported-19",
+    "name": "Imported Background 19",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_46_43%20AM.jpeg",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_46_43%20AM.jpeg",
+    "favorite": false,
+    "sortOrder": 118
+  },
+  {
+    "id": "imported-20",
+    "name": "Imported Background 20",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_52_15%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_52_15%20AM.png",
+    "favorite": false,
+    "sortOrder": 119
+  },
+  {
+    "id": "imported-21",
+    "name": "Imported Background 21",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_53_34%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_53_34%20AM.png",
+    "favorite": false,
+    "sortOrder": 120
+  },
+  {
+    "id": "imported-22",
+    "name": "Imported Background 22",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_55_04%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_55_04%20AM.png",
+    "favorite": false,
+    "sortOrder": 121
+  },
+  {
+    "id": "imported-23",
+    "name": "Imported Background 23",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_56_36%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_56_36%20AM.png",
+    "favorite": false,
+    "sortOrder": 122
+  },
+  {
+    "id": "imported-24",
+    "name": "Imported Background 24",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_57_56%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2019,%202026%20at%2012_57_56%20AM.png",
+    "favorite": false,
+    "sortOrder": 123
+  },
+  {
+    "id": "imported-25",
+    "name": "Imported Background 25",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_39_00%20AM.jpeg",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_39_00%20AM.jpeg",
+    "favorite": false,
+    "sortOrder": 124
+  },
+  {
+    "id": "imported-26",
+    "name": "Imported Background 26",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_48_24%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_48_24%20AM.png",
+    "favorite": false,
+    "sortOrder": 125
+  },
+  {
+    "id": "imported-27",
+    "name": "Imported Background 27",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_50_38%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_50_38%20AM.png",
+    "favorite": false,
+    "sortOrder": 126
+  },
+  {
+    "id": "imported-28",
+    "name": "Imported Background 28",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_52_23%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_52_23%20AM.png",
+    "favorite": false,
+    "sortOrder": 127
+  },
+  {
+    "id": "imported-29",
+    "name": "Imported Background 29",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_55_11%20AM.png",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_55_11%20AM.png",
+    "favorite": false,
+    "sortOrder": 128
+  },
+  {
+    "id": "imported-30",
+    "name": "Imported Background 30",
+    "category": "Imported",
+    "thumbnail": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_57_20%20AM.jpeg",
+    "image": "/backgrounds/ChatGPT%20Image%20Jul%2021,%202026%20at%2010_57_20%20AM.jpeg",
+    "favorite": false,
+    "sortOrder": 129
+  }
+]

@@ -1,0 +1,222 @@
+import { memo, useRef, useEffect } from "react";
+import type { PresentationState } from "../types";
+import { getFeatherMaskStyle } from "../utils/mask";
+import { BackgroundRenderer } from "./Canvas/BackgroundRenderer";
+import { TimerOverlay } from "./Canvas/TimerOverlay";
+import { MessageOverlay } from "./Canvas/MessageOverlay";
+import { TitleOverlay } from "./Canvas/TitleOverlay";
+import { ClockOverlay } from "./Canvas/ClockOverlay";
+import { ObjectOverlay } from "./Canvas/ObjectOverlay";
+import { SongOverlay } from "./Canvas/SongOverlay";
+
+interface PresentationViewProps {
+  state: PresentationState;
+  containerWidth: number;
+  containerHeight: number;
+  renderBackground?: boolean;
+}
+
+function PresentationViewInner({
+  state,
+  containerWidth,
+  containerHeight,
+  renderBackground = true,
+}: PresentationViewProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (!videoRef.current || state.media.fileType !== "video") return;
+    const video = videoRef.current;
+    if (state.media.playing) {
+      if (video.paused) video.play().catch(() => {});
+    } else {
+      if (!video.paused) video.pause();
+    }
+  }, [state.media.playing, state.media.fileType]);
+
+  useEffect(() => {
+    if (!videoRef.current || state.media.fileType !== "video") return;
+    const video = videoRef.current;
+    if (video.currentTime !== state.media.startTime) {
+      video.currentTime = state.media.startTime;
+    }
+  }, [state.media.startTime, state.media.fileType]);
+
+  useEffect(() => {
+    if (!videoRef.current || state.media.fileType !== "video") return;
+    videoRef.current.volume = state.media.volume;
+    videoRef.current.muted = state.media.muted;
+  }, [state.media.volume, state.media.muted, state.media.fileType]);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden">
+      {renderBackground && <BackgroundRenderer background={state.background} />}
+      {state.timer.visible && (
+        <div
+          className="absolute"
+          style={{
+            left: (state.timer.position.x - state.timer.size.width / 2) * containerWidth,
+            top: (state.timer.position.y - state.timer.size.height / 2) * containerHeight,
+            width: state.timer.size.width * containerWidth,
+            height: state.timer.size.height * containerHeight,
+            overflow: "visible",
+          }}
+        >
+          <TimerOverlay
+            config={state.timer}
+            remainingSeconds={state.remainingSeconds}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
+          />
+        </div>
+      )}
+      {state.message.visible && (
+        <div
+          className="absolute"
+          style={{
+            left: (state.message.position.x - state.message.size.width / 2) * containerWidth,
+            top: (state.message.position.y - state.message.size.height / 2) * containerHeight,
+            width: state.message.size.width * containerWidth,
+            height: state.message.size.height * containerHeight,
+            overflow: "visible",
+          }}
+        >
+          <MessageOverlay
+            config={state.message}
+            remainingSeconds={state.remainingSeconds}
+            now={state.now}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
+          />
+        </div>
+      )}
+      {state.title.visible && (
+        <div
+          className="absolute"
+          style={{
+            left: (state.title.position.x - state.title.size.width / 2) * containerWidth,
+            top: (state.title.position.y - state.title.size.height / 2) * containerHeight,
+            width: state.title.size.width * containerWidth,
+            height: state.title.size.height * containerHeight,
+            overflow: "visible",
+          }}
+        >
+          <TitleOverlay
+            config={state.title}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
+          />
+        </div>
+      )}
+      {state.clock.enabled && state.clock.visible && (
+        <div
+          className="absolute"
+          style={{
+            left: (state.clock.position.x - state.clock.size.width / 2) * containerWidth,
+            top: (state.clock.position.y - state.clock.size.height / 2) * containerHeight,
+            width: state.clock.size.width * containerWidth,
+            height: state.clock.size.height * containerHeight,
+            overflow: "visible",
+          }}
+        >
+          <ClockOverlay
+            config={state.clock}
+            now={state.now}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
+          />
+        </div>
+      )}
+      {state.media.enabled && state.media.visible && state.media.file && (
+        <div
+          className="absolute flex items-center justify-center overflow-hidden"
+          style={{
+            left: (state.media.position.x - state.media.size.width / 2) * containerWidth,
+            top: (state.media.position.y - state.media.size.height / 2) * containerHeight,
+            width: state.media.size.width * containerWidth,
+            height: state.media.size.height * containerHeight,
+            borderRadius: state.media.borderRadius,
+            ...getFeatherMaskStyle(state.media.feather),
+          }}
+        >
+          {state.media.fileType === "video" ? (
+            <video
+              key={state.media.file}
+              ref={videoRef}
+              src={state.media.file}
+              autoPlay={state.media.autoplay && state.media.muted}
+              loop={state.media.loop}
+              muted={state.media.muted}
+              controls
+              playsInline
+              onLoadedMetadata={() => {
+                if (videoRef.current) {
+                  videoRef.current.volume = state.media.volume;
+                  videoRef.current.muted = state.media.muted;
+                  videoRef.current.currentTime = state.media.startTime;
+                  if (state.media.playing) {
+                    videoRef.current.play().catch(() => {});
+                  } else {
+                    videoRef.current.pause();
+                  }
+                }
+              }}
+              onPlay={() => {
+                if (videoRef.current && !state.media.playing) {
+                  // keep in sync with native controls
+                  videoRef.current.pause();
+                }
+              }}
+              onTimeUpdate={() => {
+                if (videoRef.current && videoRef.current.duration) {
+                  // duration is not synced back to avoid cross-window state churn
+                }
+              }}
+              className="h-full w-full"
+              style={{ objectFit: "contain", opacity: state.media.opacity }}
+            />
+          ) : (
+            <img
+              key={state.media.file}
+              src={state.media.file}
+              alt="Media"
+              className="h-full w-full"
+              style={{ objectFit: "contain", opacity: state.media.opacity }}
+            />
+          )}
+        </div>
+      )}
+      {state.song.visible && (
+        <div
+          className="absolute"
+          style={{
+            left: (state.song.position.x - state.song.size.width / 2) * containerWidth,
+            top: (state.song.position.y - state.song.size.height / 2) * containerHeight,
+            width: state.song.size.width * containerWidth,
+            height: state.song.size.height * containerHeight,
+            overflow: "visible",
+          }}
+        >
+          <SongOverlay
+            config={state.song}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
+          />
+        </div>
+      )}
+      {state.objects.map((object) => (
+        <ObjectOverlay
+          key={object.id}
+          object={object}
+          selected={false}
+          containerWidth={containerWidth}
+          containerHeight={containerHeight}
+          preview={false}
+          editable={false}
+        />
+      ))}
+    </div>
+  );
+}
+
+export const PresentationView = memo(PresentationViewInner);
