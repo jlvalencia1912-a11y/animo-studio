@@ -20,6 +20,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { useEngineStore } from "../engine/store";
+import { WorkspaceView } from "../workspace/WorkspaceView";
 import type { Presentation, SlideKind } from "../engine/types";
 
 const KIND_META: Record<SlideKind, { label: string; icon: typeof FileText }> = {
@@ -33,91 +34,6 @@ const KIND_META: Record<SlideKind, { label: string; icon: typeof FileText }> = {
   timer: { label: "Timer", icon: Timer },
   announcement: { label: "Announcement", icon: Megaphone },
 };
-
-function SlideRow({
-  presentation,
-  index,
-}: {
-  presentation: Presentation;
-  index: number;
-}) {
-  const slide = presentation.slides[index];
-  const { selectedSlideId, setSelectedSlide, duplicateSlide, deleteSlide, reorderSlides } =
-    useEngineStore();
-  const selected = selectedSlideId === slide.id;
-  const meta = KIND_META[slide.kind];
-  const Icon = meta.icon;
-  const last = index === presentation.slides.length - 1;
-
-  return (
-    <div
-      onClick={() => setSelectedSlide(slide.id)}
-      className={`group flex items-center gap-3 rounded-lg border px-3 py-2 transition cursor-pointer ${
-        selected
-          ? "border-accent bg-accent/10"
-          : "border-border bg-surface hover:bg-surface-hover"
-      }`}
-    >
-      <span className="w-6 text-right text-xs tabular-nums text-muted-foreground">
-        {index + 1}
-      </span>
-      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-elevated">
-        <Icon className="h-4 w-4 text-accent" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-foreground">
-          {slide.name || `${meta.label} slide`}
-        </div>
-        <div className="text-[11px] text-muted-foreground">{meta.label}</div>
-      </div>
-      <div className="flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
-        <button
-          title="Move up"
-          disabled={index === 0}
-          onClick={(e) => {
-            e.stopPropagation();
-            reorderSlides(presentation.id, index, index - 1);
-          }}
-          className="rounded p-1 text-muted-foreground hover:bg-surface-elevated hover:text-foreground disabled:opacity-30"
-        >
-          <ChevronUp className="h-3.5 w-3.5" />
-        </button>
-        <button
-          title="Move down"
-          disabled={last}
-          onClick={(e) => {
-            e.stopPropagation();
-            reorderSlides(presentation.id, index, index + 1);
-          }}
-          className="rounded p-1 text-muted-foreground hover:bg-surface-elevated hover:text-foreground disabled:opacity-30"
-        >
-          <ChevronDown className="h-3.5 w-3.5" />
-        </button>
-        <button
-          title="Duplicate slide"
-          onClick={(e) => {
-            e.stopPropagation();
-            duplicateSlide(presentation.id, slide.id);
-          }}
-          className="rounded p-1 text-muted-foreground hover:bg-surface-elevated hover:text-foreground"
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </button>
-        <button
-          title="Delete slide"
-          disabled={presentation.slides.length <= 1}
-          onClick={(e) => {
-            e.stopPropagation();
-            deleteSlide(presentation.id, slide.id);
-          }}
-          className="rounded p-1 text-muted-foreground hover:bg-danger/20 hover:text-danger disabled:opacity-30"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** Present module home (Milestone A): presentation library management +
  *  basic slide sequence editing. The full workspace (canvas editor,
@@ -320,48 +236,19 @@ export function PresentHome() {
         </div>
       </div>
 
-      {/* Detail column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {active ? (
-          <>
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold text-foreground">
-                  {active.name}
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  {active.slides.length} slide{active.slides.length === 1 ? "" : "s"} in sequence
-                </p>
-              </div>
-              <button
-                onClick={() => addSlide(active.id, useEngineStore.getState().selectedSlideId ?? undefined)}
-                className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-surface-hover hover:text-foreground"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add slide
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3">
-              <div className="flex flex-col gap-1.5">
-                {active.slides.map((_, i) => (
-                  <SlideRow key={active.slides[i].id} presentation={active} index={i} />
-                ))}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="flex flex-1 items-center justify-center p-8 text-center">
-            <div>
-              <MonitorPlayIcon />
-              <p className="mt-3 text-sm text-muted-foreground">
-                Select a presentation, or create a new one.
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground/70">
-                The full slide workspace arrives in the next milestone.
-              </p>
-            </div>
+      {/* Workspace (Milestone B) */}
+      {active ? (
+        <WorkspaceView presentation={active} />
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center justify-center p-8 text-center">
+          <div>
+            <MonitorPlayIcon />
+            <p className="mt-3 text-sm text-muted-foreground">
+              Select a presentation, or create a new one.
+            </p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

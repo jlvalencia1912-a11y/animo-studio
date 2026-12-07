@@ -14,6 +14,32 @@ interface EngineState {
   /** True once starter presets have been imported (one-time seed). */
   seeded: boolean;
 
+  // --- Milestone B: workspace editing state (transient, not persisted) ---
+  /** Which canvas element is selected in the editor: a scene key
+   *  ("timer"|"message"|"title"|"clock"|"media"|"song"|"bible") or an object id. */
+  selectedElement: string | null;
+  /** Undo/redo snapshot stacks (presentations arrays, capped). */
+  past: Presentation[][];
+  future: Presentation[][];
+  /** Slide clipboard for copy/paste. */
+  slideClipboard: Slide | null;
+
+  selectElement: (el: string | null) => void;
+  /** Push a one-time undo snapshot — used at the start of continuous gestures
+   *  (drags, resizes) that then mutate with undoable:false. */
+  snapshot: () => void;
+  /** Deep-merge a partial scene patch into a slide; fn form gets the slide. */
+  mutateSlide: (
+    presentationId: string,
+    slideId: string,
+    fn: (slide: Slide) => Partial<Slide>,
+    options?: { undoable?: boolean },
+  ) => void;
+  undo: () => void;
+  redo: () => void;
+  copySlide: (presentationId: string, slideId: string) => void;
+  pasteSlide: (presentationId: string, afterSlideId?: string) => string | null;
+
   // Presentation CRUD
   createPresentation: (name?: string) => string;
   duplicatePresentation: (id: string) => string | null;
@@ -32,6 +58,39 @@ interface EngineState {
   deleteSlide: (presentationId: string, slideId: string) => void;
   reorderSlides: (presentationId: string, fromIndex: number, toIndex: number) => void;
   setSelectedSlide: (slideId: string | null) => void;
+}
+
+// Drag gestures mutate the slide dozens of times per second; writing the
+// whole library to localStorage on every one of those mutations would stutter.
+// Same debounced-storage pattern the player store uses (1s, flushed on unload).
+function debouncedStorage(name: string, delayMs = 1000) {
+  let pending: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    timer = null;
+    if (pending !== null) {
+      try {
+        localStorage.setItem(name, pending);
+      } catch {
+        // storage full / unavailable — non-fatal
+      }
+      pending = null;
+    }
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("beforeunload", flush);
+  }
+  return {
+    getItem: () => localStorage.getItem(name),
+    setItem: (_n: string, value: string) => {
+      pending = value;
+      if (!timer) timer = setTimeout(flush, delayMs);
+    },
+    removeItem: () => {
+      pending = null;
+      localStorage.removeItem(name);
+    },
+  };
 }
 
 function touch(p: Presentation): Presentation {
@@ -172,6 +231,8 @@ export const useEngineStore = create<EngineState>()(
         const base = blankPresentation().slides[0];
         const slide: Slide = { ...base, id: uid(), name: undefined };
         set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
           presentations: patchPresentation(s.presentations, presentationId, (p) => {
             const idx = afterSlideId
               ? p.slides.findIndex((x) => x.id === afterSlideId)
@@ -191,6 +252,8 @@ export const useEngineStore = create<EngineState>()(
         if (!pres || !src) return null;
         const copy: Slide = { ...src, id: uid(), objects: src.objects.map((o) => ({ ...o })) };
         set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
           presentations: patchPresentation(s.presentations, presentationId, (p) => {
             const idx = p.slides.findIndex((x) => x.id === slideId);
             const slides = [...p.slides];
@@ -204,6 +267,8 @@ export const useEngineStore = create<EngineState>()(
 
       deleteSlide: (presentationId, slideId) =>
         set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
           presentations: patchPresentation(s.presentations, presentationId, (p) => {
             // never drop the last slide — a presentation always has ≥1 scene
             if (p.slides.length <= 1) return p;
@@ -215,6 +280,8 @@ export const useEngineStore = create<EngineState>()(
 
       reorderSlides: (presentationId, fromIndex, toIndex) =>
         set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
           presentations: patchPresentation(s.presentations, presentationId, (p) => {
             if (
               fromIndex < 0 ||
@@ -232,10 +299,109 @@ export const useEngineStore = create<EngineState>()(
         })),
 
       setSelectedSlide: (slideId) => set({ selectedSlideId: slideId }),
+
+      // --- Milestone B implementations ---
+      selectedElement: null,
+      past: [],
+      future: [],
+      slideClipboard: null,
+
+      selectElement: (el) => set({ selectedElement: el }),
+
+      snapshot: () =>
+        set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
+        })),
+
+      mutateSlide: (presentationId, slideId, fn, options) => {
+        const undoable = options?.undoable !== false;
+        set((s) => {
+          const pres = s.presentations.find((p) => p.id === presentationId);
+          const slide = pres?.slides.find((x) => x.id === slideId);
+          if (!pres || !slide) return s;
+          const patch = fn(slide);
+          const next: Presentation[][] = undoable
+            ? [...s.past.slice(-49), s.presentations]
+            : s.past;
+          return {
+            ...s,
+            past: next,
+            future: undoable ? [] : s.future,
+            presentations: patchPresentation(s.presentations, presentationId, (p) => ({
+              ...p,
+              slides: p.slides.map((sl) =>
+                sl.id === slideId ? ({ ...sl, ...patch } as Slide) : sl,
+              ),
+            })),
+          };
+        });
+      },
+
+      undo: () =>
+        set((s) => {
+          if (!s.past.length) return s;
+          const previous = s.past[s.past.length - 1];
+          return {
+            ...s,
+            past: s.past.slice(0, -1),
+            future: [...s.future, s.presentations],
+            presentations: previous,
+          };
+        }),
+
+      redo: () =>
+        set((s) => {
+          if (!s.future.length) return s;
+          const next = s.future[s.future.length - 1];
+          return {
+            ...s,
+            future: s.future.slice(0, -1),
+            past: [...s.past, s.presentations],
+            presentations: next,
+          };
+        }),
+
+      copySlide: (presentationId, slideId) => {
+        const pres = get().presentations.find((p) => p.id === presentationId);
+        const slide = pres?.slides.find((x) => x.id === slideId);
+        if (slide) set({ slideClipboard: JSON.parse(JSON.stringify(slide)) });
+      },
+
+      pasteSlide: (presentationId, afterSlideId) => {
+        const clip = get().slideClipboard;
+        if (!clip) return null;
+        const slide: Slide = {
+          ...JSON.parse(JSON.stringify(clip)),
+          id: uid(),
+        };
+        set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
+          presentations: patchPresentation(s.presentations, presentationId, (p) => {
+            const idx = afterSlideId
+              ? p.slides.findIndex((x) => x.id === afterSlideId)
+              : p.slides.length - 1;
+            const slides = [...p.slides];
+            slides.splice(idx + 1, 0, slide);
+            return { ...p, slides };
+          }),
+          selectedSlideId: slide.id,
+        }));
+        return slide.id;
+      },
     }),
     {
       name: "animo-studio-engine",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => debouncedStorage("animo-studio-engine") as never),
+      // editing session state (history, clipboard, selection) is transient —
+      // only the library itself is persisted.
+      partialize: (s) => ({
+        presentations: s.presentations,
+        activePresentationId: s.activePresentationId,
+        selectedSlideId: s.selectedSlideId,
+        seeded: s.seeded,
+      }),
     },
   ),
 );

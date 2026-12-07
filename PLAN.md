@@ -120,7 +120,7 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 - A3. Module shell: left sidebar navigation, Present as default; keep player+timer
   modules fully working inside the shell (no feature loss)
 
-## Milestone B — Slide workspace `[ ]`
+## Milestone B — Slide workspace `[done]`
 - B1. Slide strip (bottom): thumbnails, reorder drag-drop, add/duplicate/delete/copy-paste
 - B2. Canvas editor reuses existing overlays, edits the SELECTED slide
 - B3. Right inspector: transform/opacity/font/color/layer per selected element
@@ -172,7 +172,24 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 # 4. EXECUTION LOG
 (newest first — what was done, what tested, what's next)
 
-- 2026-12-06 — **Milestone A [done pending user test]**. Engine model
+- 2026-12-06 — **Milestone B [done pending user test]**. Slide workspace live in the
+  Present module: WYSIWYG canvas editor (reuses PresentationView read-only + transparent
+  interaction layer — click select, drag move, corner resize; lazy undo snapshots so plain
+  clicks don't pollute history), right inspector (element props per type: transform,
+  opacity, font, color, layer, rotation, media volume/loop/mute, timer seconds, text;
+  slide-level: name/transition/auto-advance/notes + full background editor — solid/gradient/
+  aurora/waves/image incl. bundled library), bottom slide strip (live thumbnails rendered
+  with PresentationView, drag-reorder, add/duplicate/copy/paste/delete), top toolbar
+  (presentation switcher, undo/redo with ⌘Z/⌘⇧Z + copy/paste ⌘C/⌘V, add-text-box,
+  auto-save indicator). Undo/redo = snapshot stack over presentations (cap 50, covers
+  mutateSlide + all slide ops). Debounced persist (1s) so drags don't hammer localStorage.
+  Object coords are top-left flat x/y vs scene elements center position+size — normalized
+  in sceneUtils. Verified: tsc + vite build clean. Honest scope: Apply/Live/output selector
+  deliberately absent (Milestone C — no dead buttons); can't add image/video elements yet
+  (Milestone D); bible/song content editing still lives in the Timer module.
+  Next: user check-in, then Milestone C (live output).
+
+- 2026-12-06 — **Milestone A [done]** Engine model
   (`src/engine/types.ts` — Slide/Presentation reuse the timer scene shape losslessly),
   central `engineStore` (key `animo-studio-engine`; zustand persist = inherent autosave
   + crash recovery), full presentation CRUD + JSON import/export (`.animopresentation`),

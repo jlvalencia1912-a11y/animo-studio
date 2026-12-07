@@ -1,0 +1,69 @@
+import { useEffect } from "react";
+import { useEngineStore } from "../engine/store";
+import type { Presentation } from "../engine/types";
+import { TopToolbar } from "./TopToolbar";
+import { SlideCanvas } from "./SlideCanvas";
+import { Inspector } from "./Inspector";
+import { SlideStrip } from "./SlideStrip";
+
+/** The Milestone B workspace: toolbar on top, canvas + inspector in the
+ *  middle, slide strip along the bottom. */
+export function WorkspaceView({ presentation }: { presentation: Presentation }) {
+  const selectedSlideId = useEngineStore((s) => s.selectedSlideId);
+  const undo = useEngineStore((s) => s.undo);
+  const redo = useEngineStore((s) => s.redo);
+  const copySlide = useEngineStore((s) => s.copySlide);
+  const pasteSlide = useEngineStore((s) => s.pasteSlide);
+
+  const slide =
+    presentation.slides.find((s) => s.id === selectedSlideId) ??
+    presentation.slides[0];
+
+  // keyboard shortcuts: undo/redo/copy/paste, scoped so typing in inputs
+  // doesn't trigger them
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const typing =
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable;
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey && !typing) {
+        e.preventDefault();
+        undo();
+      } else if ((k === "z" && e.shiftKey) || (k === "y" && !typing)) {
+        if (typing) return;
+        e.preventDefault();
+        redo();
+      } else if (k === "c" && !typing) {
+        const sel = useEngineStore.getState().selectedSlideId;
+        if (sel) {
+          e.preventDefault();
+          copySlide(presentation.id, sel);
+        }
+      } else if (k === "v" && !typing) {
+        e.preventDefault();
+        pasteSlide(presentation.id, useEngineStore.getState().selectedSlideId ?? undefined);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo, copySlide, pasteSlide, presentation.id]);
+
+  if (!slide) return null;
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <TopToolbar presentation={presentation} />
+      <div className="flex min-h-0 flex-1">
+        <SlideCanvas presentationId={presentation.id} slide={slide} />
+        <Inspector presentationId={presentation.id} slide={slide} />
+      </div>
+      <SlideStrip presentation={presentation} />
+    </div>
+  );
+}

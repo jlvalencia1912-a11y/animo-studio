@@ -1,0 +1,434 @@
+import { useEngineStore } from "../engine/store";
+import type { Slide } from "../engine/types";
+import type { SceneElementKey } from "./sceneUtils";
+import type { TextBoxConfig } from "../timer/types";
+import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
+import type { BackgroundConfig } from "../timer/types";
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span className="w-16 shrink-0">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Num({
+  value,
+  onChange,
+  min = 0,
+  max = 1,
+  step = 0.01,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+}) {
+  return (
+    <input
+      type="number"
+      value={Math.round(value * 1000) / 1000}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(e) => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v)) onChange(v);
+      }}
+      className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+    />
+  );
+}
+
+function Slider({
+  value,
+  onChange,
+  min = 0,
+  max = 1,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={0.01}
+      value={value}
+      onChange={(e) => onChange(parseFloat(e.target.value))}
+      className="w-full accent-accent"
+    />
+  );
+}
+
+function Color({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <input
+      type="color"
+      value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#ffffff"}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-6 w-10 cursor-pointer rounded border border-border bg-surface-elevated"
+    />
+  );
+}
+
+function Check({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <input
+      type="checkbox"
+      checked={value}
+      onChange={(e) => onChange(e.target.checked)}
+      className="h-4 w-4 accent-accent"
+    />
+  );
+}
+
+/** Right-hand property inspector. Edits write to the engine store through
+ *  mutateSlide, so every change is undoable + autosaved. */
+export function Inspector({
+  presentationId,
+  slide,
+}: {
+  presentationId: string;
+  slide: Slide;
+}) {
+  const selectedElement = useEngineStore((s) => s.selectedElement);
+  const mutateSlide = useEngineStore((s) => s.mutateSlide);
+
+  const patch = (key: SceneElementKey, fn: (sl: Slide) => Partial<Slide>) =>
+    mutateSlide(presentationId, slide.id, fn);
+
+  if (!selectedElement) {
+    // slide-level properties
+    return (
+      <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Slide
+        </h3>
+        <Row label="Name">
+          <input
+            value={slide.name ?? ""}
+            placeholder="Untitled slide"
+            onChange={(e) =>
+              mutateSlide(presentationId, slide.id, () => ({ name: e.target.value }))
+            }
+            className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </Row>
+        <Row label="Kind">
+          <span className="text-xs text-foreground capitalize">{slide.kind}</span>
+        </Row>
+        <Row label="Transition">
+          <select
+            value={slide.transition ?? "fade"}
+            onChange={(e) =>
+              mutateSlide(presentationId, slide.id, () => ({
+                transition: e.target.value as Slide["transition"],
+              }))
+            }
+            className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
+          >
+            <option value="cut">Cut</option>
+            <option value="fade">Fade</option>
+            <option value="slide-left">Slide left</option>
+            <option value="slide-up">Slide up</option>
+          </select>
+        </Row>
+        <Row label="Auto-adv.">
+          <Num
+            value={slide.duration ?? 0}
+            min={0}
+            max={3600}
+            step={1}
+            onChange={(v) =>
+              mutateSlide(presentationId, slide.id, () => ({
+                duration: v > 0 ? v : undefined,
+              }))
+            }
+          />
+        </Row>
+        <span className="-mt-2 text-[10px] text-muted-foreground">
+          seconds, 0 = manual
+        </span>
+        <h3 className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Background
+        </h3>
+        <Row label="Type">
+          <select
+            value={slide.background.type}
+            onChange={(e) => {
+              const type = e.target.value as BackgroundConfig["type"];
+              mutateSlide(presentationId, slide.id, (sl) => ({
+                background: {
+                  ...sl.background,
+                  type,
+                  value:
+                    type === "solid"
+                      ? "#0f172a"
+                      : type === "image"
+                        ? (PRESET_BACKGROUNDS[0]?.image ?? sl.background.value)
+                        : type === "video"
+                          ? sl.background.value
+                          : type === "aurora"
+                            ? "aurora-1"
+                            : type === "waves"
+                              ? "waves-1"
+                              : "gradient-1",
+                },
+              }));
+            }}
+            className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
+          >
+            <option value="solid">Solid color</option>
+            <option value="gradient">Gradient</option>
+            <option value="aurora">Aurora</option>
+            <option value="waves">Waves</option>
+            <option value="image">Image</option>
+          </select>
+        </Row>
+        {slide.background.type === "solid" && (
+          <Row label="Color">
+            <Color
+              value={slide.background.value}
+              onChange={(v) =>
+                mutateSlide(presentationId, slide.id, (sl) => ({
+                  background: { ...sl.background, value: v },
+                }))
+              }
+            />
+          </Row>
+        )}
+        {(slide.background.type === "gradient" ||
+          slide.background.type === "aurora" ||
+          slide.background.type === "waves") && (
+          <Row label="Style">
+            <select
+              value={slide.background.value}
+              onChange={(e) =>
+                mutateSlide(presentationId, slide.id, (sl) => ({
+                  background: { ...sl.background, value: e.target.value },
+                }))
+              }
+              className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
+            >
+              {Array.from(
+                { length: slide.background.type === "gradient" ? 4 : 2 },
+                (_, i) => i + 1,
+              ).map((n) => (
+                <option key={n} value={`${slide.background.type}-${n}`}>
+                  Style {n}
+                </option>
+              ))}
+            </select>
+          </Row>
+        )}
+        {slide.background.type === "image" && (
+          <div className="grid max-h-48 grid-cols-3 gap-1.5 overflow-y-auto">
+            {PRESET_BACKGROUNDS.map((bg) => (
+              <button
+                key={bg.id}
+                title={bg.name}
+                onClick={() =>
+                  mutateSlide(presentationId, slide.id, (sl) => ({
+                    background: { ...sl.background, type: "image", value: bg.image, presetId: bg.id },
+                  }))
+                }
+                className={`aspect-video overflow-hidden rounded border-2 transition ${
+                  slide.background.presetId === bg.id
+                    ? "border-accent"
+                    : "border-transparent hover:border-accent/50"
+                }`}
+              >
+                <img src={bg.thumbnail} alt={bg.name} className="h-full w-full object-cover" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+        <Row label="Bright">
+          <Slider
+            value={slide.background.brightness}
+            max={2}
+            onChange={(v) =>
+              mutateSlide(presentationId, slide.id, (sl) => ({
+                background: { ...sl.background, brightness: v },
+              }))
+            }
+          />
+        </Row>
+        <Row label="Blur">
+          <Slider
+            value={slide.background.blur / 40}
+            onChange={(v) =>
+              mutateSlide(presentationId, slide.id, (sl) => ({
+                background: { ...sl.background, blur: Math.round(v * 40) },
+              }))
+            }
+          />
+        </Row>
+        <Row label="Notes">
+          <textarea
+            value={slide.notes ?? ""}
+            rows={4}
+            placeholder="Speaker notes…"
+            onChange={(e) =>
+              mutateSlide(presentationId, slide.id, () => ({ notes: e.target.value }))
+            }
+            className="w-full resize-y rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </Row>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Select an element on the canvas to edit its properties.
+        </p>
+      </div>
+    );
+  }
+
+  // ---- element-level properties ----
+  const key = selectedElement as SceneElementKey;
+
+  if (key.startsWith("object:")) {
+    const id = key.slice(7);
+    const obj = slide.objects.find((o) => o.id === id);
+    if (!obj) return null;
+    const patchObj = (partial: Partial<typeof obj>) =>
+      patch(key, (sl) => ({
+        objects: sl.objects.map((o) => (o.id === id ? ({ ...o, ...partial } as typeof o) : o)),
+      }));
+    const isText = !("value" in obj) && !("file" in obj);
+    const label = "value" in obj ? "QR code" : "file" in obj ? "Logo" : "Text box";
+    return (
+      <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </h3>
+        <Row label="X"><Num value={obj.x} onChange={(v) => patchObj({ x: v })} /></Row>
+        <Row label="Y"><Num value={obj.y} onChange={(v) => patchObj({ y: v })} /></Row>
+        <Row label="Width"><Num value={obj.width} onChange={(v) => patchObj({ width: v })} /></Row>
+        <Row label="Height"><Num value={obj.height} onChange={(v) => patchObj({ height: v })} /></Row>
+        <Row label="Rotation"><Num value={obj.rotation} min={-360} max={360} step={1} onChange={(v) => patchObj({ rotation: v })} /></Row>
+        <Row label="Opacity"><Slider value={obj.opacity} onChange={(v) => patchObj({ opacity: v })} /></Row>
+        <Row label="Layer"><Num value={obj.layer} min={0} max={100} step={1} onChange={(v) => patchObj({ layer: v })} /></Row>
+        <Row label="Visible"><Check value={obj.visible} onChange={(v) => patchObj({ visible: v })} /></Row>
+        {isText && (
+          <>
+            <Row label="Text">
+              <textarea
+                value={(obj as TextBoxConfig).text}
+                rows={3}
+                onChange={(e) => patchObj({ text: e.target.value } as Partial<typeof obj>)}
+                className="w-full resize-y rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              />
+            </Row>
+            <Row label="Font size">
+              <Num
+                value={(obj as TextBoxConfig).fontSize}
+                min={4}
+                max={400}
+                step={1}
+                onChange={(v) => patchObj({ fontSize: v } as Partial<typeof obj>)}
+              />
+            </Row>
+            <Row label="Color">
+              <Color
+                value={(obj as TextBoxConfig).color}
+                onChange={(v) => patchObj({ color: v } as Partial<typeof obj>)}
+              />
+            </Row>
+          </>
+        )}
+        <button
+          onClick={() =>
+            patch(key, (sl) => ({ objects: sl.objects.filter((o) => o.id !== id) }))
+          }
+          className="mt-1 rounded-lg border border-danger/40 px-2 py-1 text-xs text-danger transition hover:bg-danger/10"
+        >
+          Delete object
+        </button>
+      </div>
+    );
+  }
+
+  // scene elements: timer / message / title / clock / media / song
+  const cfg = slide[key as "timer" | "message" | "title" | "clock" | "media" | "song"] as any;
+  if (!cfg) return null;
+  const patchCfg = (partial: Record<string, unknown>) =>
+    patch(key, (sl) => ({ [key]: { ...(sl as any)[key], ...partial } } as Partial<Slide>));
+  const patchStyle = (partial: Record<string, unknown>) =>
+    patch(key, (sl) => ({
+      [key]: { ...(sl as any)[key], style: { ...(sl as any)[key].style, ...partial } },
+    } as Partial<Slide>));
+
+  const label = key.charAt(0).toUpperCase() + key.slice(1);
+  return (
+    <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </h3>
+      <Row label="Center X"><Num value={cfg.position.x} onChange={(v) => patchCfg({ position: { ...cfg.position, x: v } })} /></Row>
+      <Row label="Center Y"><Num value={cfg.position.y} onChange={(v) => patchCfg({ position: { ...cfg.position, y: v } })} /></Row>
+      <Row label="Width"><Num value={cfg.size.width} onChange={(v) => patchCfg({ size: { ...cfg.size, width: v } })} /></Row>
+      <Row label="Height"><Num value={cfg.size.height} onChange={(v) => patchCfg({ size: { ...cfg.size, height: v } })} /></Row>
+      {"visible" in cfg && (
+        <Row label="Visible"><Check value={cfg.visible} onChange={(v) => patchCfg({ visible: v })} /></Row>
+      )}
+      {cfg.style?.fontSize != null && (
+        <Row label="Font size">
+          <Num value={cfg.style.fontSize} min={4} max={400} step={1} onChange={(v) => patchStyle({ fontSize: v })} />
+        </Row>
+      )}
+      {cfg.style?.color != null && (
+        <Row label="Color"><Color value={cfg.style.color} onChange={(v) => patchStyle({ color: v })} /></Row>
+      )}
+      {cfg.style?.opacity != null && (
+        <Row label="Opacity"><Slider value={cfg.style.opacity} onChange={(v) => patchStyle({ opacity: v })} /></Row>
+      )}
+      {key === "media" && (
+        <>
+          <Row label="Volume"><Slider value={cfg.volume} onChange={(v) => patchCfg({ volume: v })} /></Row>
+          <Row label="Muted"><Check value={cfg.muted} onChange={(v) => patchCfg({ muted: v })} /></Row>
+          <Row label="Loop"><Check value={cfg.loop} onChange={(v) => patchCfg({ loop: v })} /></Row>
+          <Row label="Opacity"><Slider value={cfg.opacity} onChange={(v) => patchCfg({ opacity: v })} /></Row>
+        </>
+      )}
+      {key === "timer" && (
+        <Row label="Seconds">
+          <Num
+            value={cfg.duration}
+            min={0}
+            max={36000}
+            step={1}
+            onChange={(v) => patchCfg({ duration: Math.round(v) })}
+          />
+        </Row>
+      )}
+      {(key === "message" || key === "title") && (
+        <Row label="Text">
+          <textarea
+            value={cfg.text}
+            rows={3}
+            onChange={(e) => patchCfg({ text: e.target.value })}
+            className="w-full resize-y rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </Row>
+      )}
+    </div>
+  );
+}
