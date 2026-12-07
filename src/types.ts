@@ -99,7 +99,7 @@ export const DEFAULT_SECTIONS: Section[] = [
 ];
 
 export const AUDIO_EXTENSIONS = ["mp3", "flac", "wav", "aac", "m4a"];
-export const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
+export const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "mpg", "mpeg", "m2ts", "ts"];
 export const IMAGE_EXTENSIONS = [
   "png",
   "jpg",
