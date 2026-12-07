@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { PresentationView } from "../timer/components/PresentationView";
 import { BackgroundRenderer } from "../timer/components/Canvas/BackgroundRenderer";
 import { slideToPresentationState } from "./sceneUtils";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onLiveState, notifyAudienceReady, type LivePayload } from "./liveSync";
 
 type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
@@ -43,6 +44,7 @@ function variantsFor(t: TransitionKind) {
 export function AudienceWindow() {
   const [payload, setPayload] = useState<LivePayload | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0, x: 0, y: 0 });
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,6 +74,33 @@ export function AudienceWindow() {
     return () => window.removeEventListener("resize", update);
   }, []);
 
+  // Escape always drops out of fullscreen — the output must never trap anyone
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        getCurrentWindow()
+          .setFullscreen(false)
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Hide the cursor only while fullscreen (a real output). Windowed = normal
+  // pointer so the operator can resize/move it on a single screen.
+  useEffect(() => {
+    const check = () => {
+      getCurrentWindow()
+        .isFullscreen()
+        .then(setIsFullscreen)
+        .catch(() => {});
+    };
+    check();
+    const t = setInterval(check, 500);
+    return () => clearInterval(t);
+  }, []);
+
   const slide = payload?.isLive ? payload.slide : null;
   const transition: TransitionKind = slide?.transition ?? "fade";
   const v = variantsFor(transition);
@@ -82,7 +111,7 @@ export function AudienceWindow() {
     <div
       ref={wrapRef}
       className="fixed inset-0 overflow-hidden bg-black"
-      style={{ cursor: "none" }}
+      style={{ cursor: isFullscreen ? "none" : "default" }}
     >
       <div
         className="absolute"

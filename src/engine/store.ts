@@ -457,7 +457,17 @@ export const useEngineStore = create<EngineState>()(
       setClearAll: (v) => set((st) => ({ live: { ...st.live, clearAll: v } })),
       setFrozen: (v) => set((st) => ({ live: { ...st.live, frozen: v } })),
 
-      liveApply: () => set((st) => ({ live: { ...st.live, tick: st.live.tick + 1 } })),
+      liveApply: () =>
+        set((st) => {
+          // Apply = "send what I'm looking at to the audience": if the
+          // operator has a different slide selected than the one live,
+          // the output jumps to it (plus re-push of any edits).
+          const pres = st.presentations.find((p) => p.id === st.live.presentationId);
+          if (!pres) return st;
+          const selIdx = pres.slides.findIndex((x) => x.id === st.selectedSlideId);
+          const slideIndex = selIdx >= 0 ? selIdx : st.live.slideIndex;
+          return { live: { ...st.live, slideIndex, tick: st.live.tick + 1 } };
+        }),
 
       pasteSlide: (presentationId, afterSlideId) => {
         const clip = get().slideClipboard;
