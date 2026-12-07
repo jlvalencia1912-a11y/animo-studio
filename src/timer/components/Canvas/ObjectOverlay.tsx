@@ -127,8 +127,16 @@ function ObjectOverlayInner({
     opacity: object.visible ? object.opacity : 0,
     transform: `translate(-50%, -50%) rotate(${object.rotation}deg)`,
     borderRadius: "rounded" in object ? `${object.rounded}px` : `${(object as any).borderRadius || 0}px`,
+    // Box shadow on the object container only makes sense when the container
+    // itself is visible (filled background or border) — otherwise a transparent
+    // text box paints a dark rectangle halo. Plain text keeps its TEXT shadow
+    // (applied in TextBoxOverlay) instead.
     boxShadow:
-      "shadow" in object && object.shadow.enabled
+      "shadow" in object &&
+      object.shadow.enabled &&
+      (("backgroundOpacity" in object && (object as any).backgroundOpacity > 0) ||
+        ("borderWidth" in object && (object as any).borderWidth > 0) ||
+        !("text" in object))
         ? `${object.shadow.x}px ${object.shadow.y}px ${object.shadow.blur}px ${object.shadow.color}`
         : undefined,
     filter:
