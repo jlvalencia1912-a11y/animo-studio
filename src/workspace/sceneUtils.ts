@@ -29,7 +29,10 @@ export interface ElementBox {
 }
 
 /** Adapt a slide to the PresentationState shape the existing renderers expect. */
-export function slideToPresentationState(slide: Slide): PresentationState {
+export function slideToPresentationState(
+  slide: Slide,
+  runtime?: { remainingSeconds?: number; timerState?: PresentationState["timerState"]; now?: number },
+): PresentationState {
   return {
     presetId: slide.id,
     timer: slide.timer,
@@ -41,9 +44,9 @@ export function slideToPresentationState(slide: Slide): PresentationState {
     bible: slide.bible,
     song: slide.song,
     objects: slide.objects,
-    remainingSeconds: slide.timer.duration,
-    timerState: "idle",
-    now: Date.now(),
+    remainingSeconds: runtime?.remainingSeconds ?? slide.timer.duration,
+    timerState: runtime?.timerState ?? "idle",
+    now: runtime?.now ?? Date.now(),
   };
 }
 

@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useEngineStore } from "../engine/store";
 import type { Slide } from "../engine/types";
 import type { SceneElementKey } from "./sceneUtils";
-import type { TextBoxConfig } from "../timer/types";
+import type { TextBoxConfig, TimerMode } from "../timer/types";
 import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
 import type { BackgroundConfig } from "../timer/types";
 
@@ -449,15 +449,30 @@ export function Inspector({
         </>
       )}
       {key === "timer" && (
-        <Row label="Seconds">
-          <Num
-            value={cfg.duration}
-            min={0}
-            max={36000}
-            step={1}
-            onChange={(v) => patchCfg({ duration: Math.round(v) })}
-          />
-        </Row>
+        <>
+          <Row label="Mode">
+            <select
+              value={cfg.mode ?? "countdown"}
+              onChange={(e) => patchCfg({ mode: e.target.value as TimerMode })}
+              className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
+            >
+              <option value="countdown">Countdown</option>
+              <option value="countup">Count up</option>
+              <option value="break">Break timer</option>
+            </select>
+          </Row>
+          {(cfg.mode ?? "countdown") !== "countup" && (
+            <Row label="Seconds">
+              <Num
+                value={cfg.duration}
+                min={0}
+                max={36000}
+                step={1}
+                onChange={(v) => patchCfg({ duration: Math.round(v) })}
+              />
+            </Row>
+          )}
+        </>
       )}
       {(key === "message" || key === "title") && (
         <Row label="Text">

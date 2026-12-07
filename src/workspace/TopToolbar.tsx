@@ -1,10 +1,17 @@
-import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Play, Eraser, MonitorUp, Send, MonitorCog, FolderOpen } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Play, Eraser, MonitorUp, Send, MonitorCog, FolderOpen, Timer, RotateCcw } from "lucide-react";
 import { openAudienceWindow, closeAudienceWindow, toggleAudienceFullscreen, moveAudienceToNextMonitor } from "./outputWindow";
 import { uid } from "../engine/types";
 import { DEFAULT_TEXT_BOX } from "../timer/types";
 import { useEngineStore as useEngine } from "../engine/store";
 import { useEngineStore } from "../engine/store";
 import type { Presentation } from "../engine/types";
+import { formatTime } from "../timer/types";
+import {
+  effectiveTimerState,
+  getTimerMode,
+  liveTimerDisplaySeconds,
+} from "../engine/timerRuntime";
 
 /** Workspace toolbar: presentation switcher, undo/redo, autosave status.
  *  Output selector / Apply / Live indicator land in Milestone C with the
@@ -128,19 +135,38 @@ function LiveControls() {
   const setClearAll = useEngineStore((s) => s.setClearAll);
   const setFrozen = useEngineStore((s) => s.setFrozen);
   const setMediaPlaying = useEngineStore((s) => s.setMediaPlaying);
+  const startLiveTimer = useEngineStore((s) => s.startLiveTimer);
+  const pauseLiveTimer = useEngineStore((s) => s.pauseLiveTimer);
+  const resetLiveTimer = useEngineStore((s) => s.resetLiveTimer);
+  const addLiveTimerSeconds = useEngineStore((s) => s.addLiveTimerSeconds);
+  const liveTimerConfig = useEngineStore((s) =>
+    s.live.slide?.timer.visible ? s.live.slide.timer : null,
+  );
   const liveHasVideo = useEngineStore((s) => {
-    const pres = s.presentations.find((p) => p.id === s.live.presentationId);
-    const slide = pres?.slides[s.live.slideIndex];
+    const slide = s.live.slide;
     return !!slide && slide.media.enabled && slide.media.visible && slide.media.fileType === "video" && !!(slide.media.path || slide.media.file);
   });
   // paused means: the effective output state is not-playing — either the
   // operator explicitly paused, or the slide config doesn't autoplay
   const mediaPaused = useEngineStore((s) => {
     if (s.live.mediaPlaying != null) return !s.live.mediaPlaying;
-    const pres = s.presentations.find((p) => p.id === s.live.presentationId);
-    const slide = pres?.slides[s.live.slideIndex];
-    return !(slide?.media.autoplay || slide?.media.playing);
+    return !(s.live.slide?.media.autoplay || s.live.slide?.media.playing);
   });
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!live.isLive || !liveTimerConfig) return;
+    const interval = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(interval);
+  }, [live.isLive, liveTimerConfig]);
+
+  const liveTimerState = liveTimerConfig
+    ? effectiveTimerState(liveTimerConfig, live.timer, now)
+    : "idle";
+  const liveTimerSeconds = liveTimerConfig
+    ? liveTimerDisplaySeconds(liveTimerConfig, live.timer, now)
+    : 0;
+  const liveTimerMode = liveTimerConfig ? getTimerMode(liveTimerConfig) : "countdown";
 
   const btn =
     "rounded-lg p-1.5 transition disabled:opacity-30 text-muted-foreground hover:bg-surface-hover hover:text-foreground";
@@ -181,6 +207,52 @@ function LiveControls() {
             <Send className="h-3 w-3" />
             Apply
           </button>
+          {liveTimerConfig && (
+            <>
+              <span className="mx-0.5 h-4 w-px bg-border" />
+              <span
+                className="flex items-center gap-1 rounded-md bg-surface px-1.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-foreground"
+                title={`${liveTimerMode === "countup" ? "Count-up" : liveTimerMode === "break" ? "Break" : "Countdown"} timer — ${liveTimerState}`}
+              >
+                <Timer className="h-3.5 w-3.5 text-muted-foreground" />
+                {formatTime(liveTimerSeconds)}
+              </span>
+              <button
+                title={
+                  liveTimerState === "running"
+                    ? "Pause timer"
+                    : liveTimerState === "paused"
+                      ? "Resume timer"
+                      : liveTimerState === "finished"
+                        ? "Restart timer"
+                        : "Start timer"
+                }
+                onClick={() =>
+                  liveTimerState === "running" ? pauseLiveTimer() : startLiveTimer()
+                }
+                className={`${btn} ${liveTimerState === "running" ? "text-accent" : ""}`}
+              >
+                {liveTimerState === "running" ? (
+                  <Pause className="h-4 w-4" />
+                ) : (
+                  <Play className="h-4 w-4" />
+                )}
+              </button>
+              <button title="Reset timer" onClick={resetLiveTimer} className={btn}>
+                <RotateCcw className="h-4 w-4" />
+              </button>
+              {[30, 60, 300].map((seconds) => (
+                <button
+                  key={seconds}
+                  title={`Add ${seconds / 60 >= 1 ? `${seconds / 60} minute${seconds === 60 ? "" : "s"}` : `${seconds} seconds`} to the live timer`}
+                  onClick={() => addLiveTimerSeconds(seconds)}
+                  className="rounded-md px-1 py-1 text-[10px] font-semibold text-muted-foreground transition hover:bg-surface-hover hover:text-foreground"
+                >
+                  +{seconds === 30 ? "30s" : `${seconds / 60}m`}
+                </button>
+              ))}
+            </>
+          )}
           {liveHasVideo && (
             <button
               title={mediaPaused ? "Play media on output" : "Pause media on output"}

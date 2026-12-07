@@ -5,6 +5,7 @@
 import { emitTo } from "@tauri-apps/api/event";
 import { listen } from "@tauri-apps/api/event";
 import type { Slide } from "../engine/types";
+import type { LiveTimerRuntime } from "../engine/timerRuntime";
 
 const CHANNEL = "animo:live-state";
 const READY = "animo:audience-ready";
@@ -18,6 +19,7 @@ export interface LivePayload {
   blackout: boolean;
   clearAll: boolean;
   tick: number;
+  timer: LiveTimerRuntime;
 }
 
 export function broadcastLiveState(payload: LivePayload): void {

@@ -6,6 +6,13 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { Presentation, Slide } from "./types";
 import { uid } from "./types";
 import { blankPresentation, presentationFromPreset, readTimerPresets } from "./migrate";
+import type { TimerMode } from "../timer/types";
+import {
+  effectiveTimerState,
+  elapsedMilliseconds,
+  freshLiveTimer,
+  type LiveTimerRuntime,
+} from "./timerRuntime";
 
 interface EngineState {
   presentations: Presentation[];
@@ -43,6 +50,8 @@ interface EngineState {
     /** Operator play/pause override for the live slide's media.
      *  null = follow the slide's own autoplay/playing config. */
     mediaPlaying: boolean | null;
+    slide: Slide | null;
+    timer: LiveTimerRuntime;
   };
   goLive: () => void;
   stopLive: () => void;
@@ -53,6 +62,10 @@ interface EngineState {
   setClearAll: (v: boolean) => void;
   setFrozen: (v: boolean) => void;
   setMediaPlaying: (v: boolean) => void;
+  startLiveTimer: () => void;
+  pauseLiveTimer: () => void;
+  resetLiveTimer: () => void;
+  addLiveTimerSeconds: (seconds: number) => void;
   /** Re-send the current slide to the audience — the Apply action: edits are
    *  invisible on the output until this is pressed. */
   liveApply: () => void;
@@ -67,6 +80,11 @@ interface EngineState {
   redo: () => void;
   copySlide: (presentationId: string, slideId: string) => void;
   pasteSlide: (presentationId: string, afterSlideId?: string) => string | null;
+  addTimerSlide: (
+    presentationId: string,
+    mode: TimerMode,
+    afterSlideId?: string,
+  ) => string | null;
   /** Create a new slide whose media panel shows the given video/image file. */
   addSlideFromMedia: (
     presentationId: string,
@@ -139,6 +157,14 @@ function patchPresentation(
   fn: (p: Presentation) => Presentation,
 ): Presentation[] {
   return presentations.map((p) => (p.id === id ? touch(fn(p)) : p));
+}
+
+function cloneSlide(slide: Slide): Slide {
+  return JSON.parse(JSON.stringify(slide)) as Slide;
+}
+
+function liveSlideFor(state: Pick<EngineState, "live">): Slide | null {
+  return state.live.slide;
 }
 
 export const useEngineStore = create<EngineState>()(
@@ -414,6 +440,8 @@ export const useEngineStore = create<EngineState>()(
         frozen: false,
         tick: 0,
         mediaPlaying: null,
+        slide: null,
+        timer: freshLiveTimer(),
       },
 
       goLive: () => {
@@ -426,6 +454,8 @@ export const useEngineStore = create<EngineState>()(
           0,
           pres.slides.findIndex((x) => x.id === s.selectedSlideId),
         );
+        const startSlide = pres.slides[selIdx] ?? pres.slides[0];
+        if (!startSlide) return;
         set((st) => ({
           live: {
             ...st.live,
@@ -436,12 +466,23 @@ export const useEngineStore = create<EngineState>()(
             clearAll: false,
             tick: st.live.tick + 1,
             mediaPlaying: null,
+            slide: cloneSlide(startSlide),
+            timer: freshLiveTimer(),
           },
         }));
       },
 
       stopLive: () =>
-        set((st) => ({ live: { ...st.live, isLive: false, blackout: false, clearAll: false } })),
+        set((st) => ({
+          live: {
+            ...st.live,
+            isLive: false,
+            blackout: false,
+            clearAll: false,
+            slide: null,
+            timer: freshLiveTimer(),
+          },
+        })),
 
       liveNext: () =>
         set((st) => {
@@ -449,14 +490,34 @@ export const useEngineStore = create<EngineState>()(
           if (!pres) return st;
           const next = Math.min(pres.slides.length - 1, st.live.slideIndex + 1);
           if (next === st.live.slideIndex) return st;
-          return { live: { ...st.live, slideIndex: next, tick: st.live.tick + 1, mediaPlaying: null } };
+          return {
+            live: {
+              ...st.live,
+              slideIndex: next,
+              tick: st.live.tick + 1,
+              mediaPlaying: null,
+              slide: cloneSlide(pres.slides[next]),
+              timer: freshLiveTimer(),
+            },
+          };
         }),
 
       livePrev: () =>
         set((st) => {
+          const pres = st.presentations.find((p) => p.id === st.live.presentationId);
+          if (!pres) return st;
           const prev = Math.max(0, st.live.slideIndex - 1);
           if (prev === st.live.slideIndex) return st;
-          return { live: { ...st.live, slideIndex: prev, tick: st.live.tick + 1, mediaPlaying: null } };
+          return {
+            live: {
+              ...st.live,
+              slideIndex: prev,
+              tick: st.live.tick + 1,
+              mediaPlaying: null,
+              slide: cloneSlide(pres.slides[prev]),
+              timer: freshLiveTimer(),
+            },
+          };
         }),
 
       liveGoTo: (index) =>
@@ -464,7 +525,16 @@ export const useEngineStore = create<EngineState>()(
           const pres = st.presentations.find((p) => p.id === st.live.presentationId);
           if (!pres) return st;
           const idx = Math.max(0, Math.min(pres.slides.length - 1, index));
-          return { live: { ...st.live, slideIndex: idx, tick: st.live.tick + 1, mediaPlaying: null } };
+          return {
+            live: {
+              ...st.live,
+              slideIndex: idx,
+              tick: st.live.tick + 1,
+              mediaPlaying: null,
+              slide: cloneSlide(pres.slides[idx]),
+              timer: freshLiveTimer(),
+            },
+          };
         }),
 
       setBlackout: (v) => set((st) => ({ live: { ...st.live, blackout: v } })),
@@ -473,6 +543,72 @@ export const useEngineStore = create<EngineState>()(
 
       setMediaPlaying: (v) =>
         set((st) => ({ live: { ...st.live, mediaPlaying: v, tick: st.live.tick + 1 } })),
+
+      startLiveTimer: () =>
+        set((st) => {
+          const slide = liveSlideFor(st);
+          if (!slide?.timer.visible) return st;
+          const now = Date.now();
+          const current = st.live.timer;
+          const state = effectiveTimerState(slide.timer, current, now);
+          if (state === "running") return st;
+          const resume = state === "paused";
+          const restart = state === "finished";
+          return {
+            live: {
+              ...st.live,
+              tick: st.live.tick + 1,
+              timer: {
+                state: "running",
+                elapsedMs: resume ? elapsedMilliseconds(current, now) : 0,
+                runningSince: now,
+                offsetSeconds: restart ? 0 : current.offsetSeconds,
+              },
+            },
+          };
+        }),
+
+      pauseLiveTimer: () =>
+        set((st) => {
+          const slide = liveSlideFor(st);
+          if (!slide?.timer.visible) return st;
+          const now = Date.now();
+          const current = st.live.timer;
+          if (effectiveTimerState(slide.timer, current, now) !== "running") return st;
+          return {
+            live: {
+              ...st.live,
+              tick: st.live.tick + 1,
+              timer: {
+                ...current,
+                state: "paused",
+                elapsedMs: elapsedMilliseconds(current, now),
+                runningSince: null,
+              },
+            },
+          };
+        }),
+
+      resetLiveTimer: () =>
+        set((st) => ({
+          live: { ...st.live, tick: st.live.tick + 1, timer: freshLiveTimer() },
+        })),
+
+      addLiveTimerSeconds: (seconds) =>
+        set((st) => {
+          const slide = liveSlideFor(st);
+          if (!slide?.timer.visible) return st;
+          return {
+            live: {
+              ...st.live,
+              tick: st.live.tick + 1,
+              timer: {
+                ...st.live.timer,
+                offsetSeconds: st.live.timer.offsetSeconds + seconds,
+              },
+            },
+          };
+        }),
 
       liveApply: () =>
         set((st) => {
@@ -483,6 +619,8 @@ export const useEngineStore = create<EngineState>()(
           if (!pres) return st;
           const selIdx = pres.slides.findIndex((x) => x.id === st.selectedSlideId);
           const slideIndex = selIdx >= 0 ? selIdx : st.live.slideIndex;
+          const targetSlide = pres.slides[slideIndex];
+          if (!targetSlide) return st;
           const changed = slideIndex !== st.live.slideIndex;
           return {
             live: {
@@ -490,9 +628,53 @@ export const useEngineStore = create<EngineState>()(
               slideIndex,
               tick: st.live.tick + 1,
               mediaPlaying: changed ? null : st.live.mediaPlaying,
+              slide: cloneSlide(targetSlide),
+              timer: changed ? freshLiveTimer() : st.live.timer,
             },
           };
         }),
+
+      addTimerSlide: (presentationId, mode, afterSlideId) => {
+        const pres = get().presentations.find((p) => p.id === presentationId);
+        if (!pres) return null;
+        const base = blankPresentation().slides[0];
+        const label =
+          mode === "countup" ? "Count Up" : mode === "break" ? "Break Timer" : "Countdown";
+        const slide: Slide = {
+          ...base,
+          id: uid(),
+          name: label,
+          kind: "timer",
+          objects: base.objects.map((o) => ({ ...o })),
+        };
+        slide.timer = {
+          ...slide.timer,
+          visible: true,
+          mode,
+          duration: mode === "countup" ? 0 : 600,
+        };
+        slide.title = { ...slide.title, visible: false };
+        slide.message = {
+          ...slide.message,
+          visible: mode === "break",
+          text: mode === "break" ? "Back at {return}" : "",
+        };
+        slide.clock = { ...slide.clock, visible: false };
+        set((st) => ({
+          past: [...st.past.slice(-49), st.presentations],
+          future: [],
+          presentations: patchPresentation(st.presentations, presentationId, (p) => {
+            const idx = afterSlideId
+              ? p.slides.findIndex((x) => x.id === afterSlideId)
+              : p.slides.length - 1;
+            const slides = [...p.slides];
+            slides.splice(idx + 1, 0, slide);
+            return { ...p, slides };
+          }),
+          selectedSlideId: slide.id,
+        }));
+        return slide.id;
+      },
 
       addSlideFromMedia: (presentationId, path, fileType, name, afterSlideId) => {
         const pres = get().presentations.find((p) => p.id === presentationId);

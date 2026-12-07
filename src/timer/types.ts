@@ -2,6 +2,8 @@ export type ThemeMode = "light" | "dark" | "system";
 
 export type TimerState = "idle" | "running" | "paused" | "finished";
 
+export type TimerMode = "countdown" | "countup" | "break";
+
 export type OutcomeStatus =
   | "scheduled"
   | "completed"
@@ -42,6 +44,7 @@ export type TimerCountdownAnimation = "none" | "tick" | "pulse" | "color";
 
 export interface TimerConfig {
   duration: number; // seconds
+  mode?: TimerMode;
   returnTime?: string; // HH:mm
   position: Position;
   size: Size;
@@ -395,6 +398,7 @@ export interface PresentationState {
 
 export const DEFAULT_TIMER: TimerConfig = {
   duration: 600,
+  mode: "countdown",
   position: { x: 0.5, y: 0.45 },
   size: { width: 0.8, height: 0.25 },
   style: {

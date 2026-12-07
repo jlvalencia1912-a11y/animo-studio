@@ -128,20 +128,20 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 - B5. Top toolbar: presentation selector, save, undo/redo, theme, output selector,
   Apply, Live indicator
 
-## Milestone C — Live output `[ ]`
+## Milestone C — Live output `[done]`
 - C1. Audience window renders slides from liveEngine (text/image/video/timer/clock/bible/song)
 - C2. Go Live / next / prev / clear / blackout / freeze
 - C3. Transitions (fade/cut/slide) between slides
 - C4. Monitor selection + fullscreen + reconnect (existing logic, generalized)
 
-## Milestone D — Media integration `[ ]`
+## Milestone D — Media integration `[done]`
 - D1. Media library module embedded (existing player UI in module frame)
 - D2. Drag media from library onto slide strip → creates video/audio/image slides
 - D3. Single playback authority: output window owns rendering; editor preview monitors
   (echo regression test — the old bug)
 - D4. Independent media volume per slide; background playback for audio items
 
-## Milestone E — Timer integration `[ ]`
+## Milestone E — Timer integration `[done]`
 - E1. Timer slides: countdown/count-up/break timer as native slide kind
 - E2. All existing presets/import/export preserved via migration
 - E3. Timer controls available in live operator bar (start/pause/reset/+time)
@@ -171,6 +171,34 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 
 # 4. EXECUTION LOG
 (newest first — what was done, what tested, what's next)
+
+- 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
+  workspace slide types: the slide strip timer menu creates countdown, count-up, and
+  break-timer slides (break slides include a live `Back at {return}` message), and the
+  inspector exposes timer mode + duration. Existing migrated presets remain valid;
+  missing `timer.mode` values are treated as countdowns. Live output now carries an
+  authoritative wall-clock timer runtime over the operator→audience channel, so the
+  audience window counts locally without leaking edit-preview state. Live operator bar
+  gets timer time display, start/pause/resume/restart, reset, and +30s/+1m/+5m controls
+  whenever the live slide has a visible timer. Also tightened the live-output model:
+  `live.slide` is now an immutable snapshot updated by Go Live/slide changes/Apply, so
+  timer/media controls and broadcasts cannot accidentally push unapplied edits.
+  Verified: `tsc`, production build, and a temporary runtime test covering countdown,
+  pause, +time, reset, count-up, break-slide creation, legacy mode fallback, and
+  edit/Apply isolation. Next: user test in the real two-window workflow, then Milestone F.
+
+- 2026-12-06/07 — **Milestone D [done]**. Media library integrated into Present:
+  collapsible media drawer, drag/drop onto strip/canvas, media-slide creation, inspector
+  source/autoplay/volume/mute/loop controls, audio files as sound-only media, broader
+  video extension support, path-based media rendering, and authoritative audience-only
+  playback so editor previews cannot echo. Live toolbar gained media play/pause; Apply
+  no longer restarts an in-progress video.
+
+- 2026-12-06 — **Milestone C [done]**. Audience output window (`?output=true`) renders
+  live slide snapshots with cut/fade/slide transitions, blackout/clear/freeze controls,
+  fullscreen/monitor movement, Escape safety, cursor hiding only in fullscreen, and
+  operator Go Live/prev/next/Apply/Stop controls. Follow-up UX fixes made Apply jump to
+  the operator's selected slide and kept windowed output usable on one screen.
 
 - 2026-12-06 — **Milestone B [done pending user test]**. Slide workspace live in the
   Present module: WYSIWYG canvas editor (reuses PresentationView read-only + transparent

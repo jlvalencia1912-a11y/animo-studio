@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Copy, Trash2, ClipboardPaste, ClipboardCopy } from "lucide-react";
+import { Plus, Copy, Trash2, ClipboardPaste, ClipboardCopy, Timer } from "lucide-react";
 import { PresentationView } from "../timer/components/PresentationView";
 import { useEngineStore } from "../engine/store";
 import type { Presentation } from "../engine/types";
@@ -25,6 +25,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
     setSelectedSlide,
     selectElement,
     addSlide,
+    addTimerSlide,
     duplicateSlide,
     deleteSlide,
     reorderSlides,
@@ -33,6 +34,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
     slideClipboard,
   } = useEngineStore();
   const [drag, setDrag] = useState<StripDrag | null>(null);
+  const [timerMenuOpen, setTimerMenuOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<StripDrag | null>(null);
   dragRef.current = drag;
@@ -86,6 +88,39 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
+        <div className="relative">
+          <button
+            title="Add timer slide"
+            onClick={() => setTimerMenuOpen((v) => !v)}
+            className={`rounded p-1 transition hover:bg-surface-hover hover:text-foreground ${
+              timerMenuOpen ? "bg-surface-hover text-foreground" : "text-muted-foreground"
+            }`}
+          >
+            <Timer className="h-3.5 w-3.5" />
+          </button>
+          {timerMenuOpen && (
+            <div className="absolute left-0 top-6 z-30 w-32 overflow-hidden rounded-lg border border-border bg-surface-elevated py-1 shadow-xl">
+              {(
+                [
+                  ["countdown", "Countdown"],
+                  ["countup", "Count up"],
+                  ["break", "Break timer"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  onClick={() => {
+                    addTimerSlide(presentation.id, mode, selectedSlideId ?? undefined);
+                    setTimerMenuOpen(false);
+                  }}
+                  className="block w-full px-3 py-1.5 text-left text-xs text-foreground transition hover:bg-surface-hover"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <button
           title="Duplicate slide"
           disabled={!selectedSlideId}

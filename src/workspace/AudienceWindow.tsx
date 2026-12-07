@@ -5,6 +5,7 @@ import { BackgroundRenderer } from "../timer/components/Canvas/BackgroundRendere
 import { slideToPresentationState } from "./sceneUtils";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onLiveState, notifyAudienceReady, type LivePayload } from "./liveSync";
+import { effectiveTimerState, liveTimerDisplaySeconds } from "../engine/timerRuntime";
 
 type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
 
@@ -43,6 +44,7 @@ function variantsFor(t: TransitionKind) {
  *  broadcast snapshots from the operator. */
 export function AudienceWindow() {
   const [payload, setPayload] = useState<LivePayload | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [stage, setStage] = useState({ width: 0, height: 0, x: 0, y: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -54,6 +56,11 @@ export function AudienceWindow() {
     });
     notifyAudienceReady();
     return () => unlisten?.();
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(interval);
   }, []);
 
   // fit a 16:9 stage inside the window, centered on black
@@ -106,6 +113,14 @@ export function AudienceWindow() {
   const v = variantsFor(transition);
   const showContent = slide && !payload?.blackout && !payload?.clearAll;
   const showBackgroundOnly = slide && !payload?.blackout && payload?.clearAll;
+  const timerRuntime = payload?.timer;
+  const presentationState = slide && timerRuntime
+    ? slideToPresentationState(slide, {
+        remainingSeconds: liveTimerDisplaySeconds(slide.timer, timerRuntime, now),
+        timerState: effectiveTimerState(slide.timer, timerRuntime, now),
+        now,
+      })
+    : null;
 
   return (
     <div
@@ -128,7 +143,7 @@ export function AudienceWindow() {
               className="absolute inset-0"
             >
               <PresentationView
-                state={slideToPresentationState(slide)}
+                state={presentationState!}
                 containerWidth={stage.width}
                 containerHeight={stage.height}
                 renderBackground

@@ -20,8 +20,9 @@ function TimerOverlayInner({
 }: TimerOverlayProps) {
   if (!config.visible) return null;
 
-  const finished = remainingSeconds <= 0;
+  const finished = config.mode !== "countup" && remainingSeconds <= 0;
   const inCountdown =
+    config.mode !== "countup" &&
     !finished &&
     remainingSeconds <= (config.countdownAnimationThreshold ?? 10) &&
     remainingSeconds > 0;
