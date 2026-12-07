@@ -38,7 +38,8 @@ export async function openAudienceWindow(): Promise<WebviewWindow | null> {
       minWidth: 640,
       minHeight: 360,
       fullscreen: false,
-      decorations: false,
+      maximized: false,
+      decorations: true,
       resizable: true,
       alwaysOnTop: false,
       skipTaskbar: false,
@@ -51,6 +52,7 @@ export async function openAudienceWindow(): Promise<WebviewWindow | null> {
         win.once("tauri://created", async () => {
           try {
             await win.unminimize();
+            await win.setFullscreen(false);
             await win.show();
           } catch (err) {
             reject(err);

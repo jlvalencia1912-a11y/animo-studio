@@ -1016,7 +1016,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_window_state::Builder::default().skip_initial_state("presentation").build())
+        .plugin(tauri_plugin_window_state::Builder::default().skip_initial_state("presentation").skip_initial_state("audience").build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_process::init())
