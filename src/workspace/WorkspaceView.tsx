@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useEngineStore } from "../engine/store";
 import type { Presentation } from "../engine/types";
 import { TopToolbar } from "./TopToolbar";
@@ -6,10 +6,12 @@ import { SlideCanvas } from "./SlideCanvas";
 import { Inspector } from "./Inspector";
 import { SlideStrip } from "./SlideStrip";
 import { useLiveBroadcast } from "./useLiveBroadcast";
+import { MediaDrawer } from "./MediaDrawer";
 
 /** The Milestone B workspace: toolbar on top, canvas + inspector in the
  *  middle, slide strip along the bottom. */
 export function WorkspaceView({ presentation }: { presentation: Presentation }) {
+  const [mediaOpen, setMediaOpen] = useState(false);
   const selectedSlideId = useEngineStore((s) => s.selectedSlideId);
   const undo = useEngineStore((s) => s.undo);
   const redo = useEngineStore((s) => s.redo);
@@ -61,8 +63,13 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <TopToolbar presentation={presentation} />
+      <TopToolbar
+        presentation={presentation}
+        mediaOpen={mediaOpen}
+        onToggleMedia={() => setMediaOpen((v) => !v)}
+      />
       <div className="flex min-h-0 flex-1">
+        {mediaOpen && <MediaDrawer onClose={() => setMediaOpen(false)} />}
         <SlideCanvas presentationId={presentation.id} slide={slide} />
         <Inspector presentationId={presentation.id} slide={slide} />
       </div>

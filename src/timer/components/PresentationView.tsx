@@ -14,6 +14,10 @@ interface PresentationViewProps {
   containerWidth: number;
   containerHeight: number;
   renderBackground?: boolean;
+  /** Force-mute media audio. Editor surfaces (canvas, thumbnails) always
+   *  pass this — the audience output is the one authoritative audio source,
+   *  which is what prevents echo/double playback. */
+  muteMedia?: boolean;
 }
 
 function PresentationViewInner({
@@ -21,6 +25,7 @@ function PresentationViewInner({
   containerWidth,
   containerHeight,
   renderBackground = true,
+  muteMedia = false,
 }: PresentationViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -45,8 +50,8 @@ function PresentationViewInner({
   useEffect(() => {
     if (!videoRef.current || state.media.fileType !== "video") return;
     videoRef.current.volume = state.media.volume;
-    videoRef.current.muted = state.media.muted;
-  }, [state.media.volume, state.media.muted, state.media.fileType]);
+    videoRef.current.muted = muteMedia || state.media.muted;
+  }, [state.media.volume, state.media.muted, state.media.fileType, muteMedia]);
 
   return (
     <div className="relative h-full w-full overflow-hidden">
@@ -144,15 +149,15 @@ function PresentationViewInner({
               key={state.media.file}
               ref={videoRef}
               src={state.media.file}
-              autoPlay={state.media.autoplay && state.media.muted}
+              autoPlay={state.media.autoplay && (muteMedia || state.media.muted)}
               loop={state.media.loop}
-              muted={state.media.muted}
+              muted={muteMedia || state.media.muted}
               controls
               playsInline
               onLoadedMetadata={() => {
                 if (videoRef.current) {
                   videoRef.current.volume = state.media.volume;
-                  videoRef.current.muted = state.media.muted;
+                  videoRef.current.muted = muteMedia || state.media.muted;
                   videoRef.current.currentTime = state.media.startTime;
                   if (state.media.playing) {
                     videoRef.current.play().catch(() => {});

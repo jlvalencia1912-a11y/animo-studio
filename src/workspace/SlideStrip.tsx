@@ -133,6 +133,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
           return (
             <div
               key={slide.id}
+              data-slide-id={slide.id}
               onMouseDown={(e) => {
                 e.preventDefault();
                 setDrag({ from: i, startX: e.clientX, active: false, target: null });
@@ -160,6 +161,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
                   state={slideToPresentationState(slide)}
                   containerWidth={THUMB_W}
                   containerHeight={THUMB_H}
+                  muteMedia
                   renderBackground
                 />
               </div>

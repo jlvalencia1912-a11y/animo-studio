@@ -40,6 +40,9 @@ interface EngineState {
     /** increments every time the audience window should re-render even if
      *  other fields are unchanged (re-apply). */
     tick: number;
+    /** Operator play/pause override for the live slide's media.
+     *  null = follow the slide's own autoplay/playing config. */
+    mediaPlaying: boolean | null;
   };
   goLive: () => void;
   stopLive: () => void;
@@ -49,6 +52,7 @@ interface EngineState {
   setBlackout: (v: boolean) => void;
   setClearAll: (v: boolean) => void;
   setFrozen: (v: boolean) => void;
+  setMediaPlaying: (v: boolean) => void;
   /** Re-send the current slide to the audience — the Apply action: edits are
    *  invisible on the output until this is pressed. */
   liveApply: () => void;
@@ -63,6 +67,14 @@ interface EngineState {
   redo: () => void;
   copySlide: (presentationId: string, slideId: string) => void;
   pasteSlide: (presentationId: string, afterSlideId?: string) => string | null;
+  /** Create a new slide whose media panel shows the given video/image file. */
+  addSlideFromMedia: (
+    presentationId: string,
+    path: string,
+    fileType: "video" | "image",
+    name: string,
+    afterSlideId?: string,
+  ) => void;
 
   // Presentation CRUD
   createPresentation: (name?: string) => string;
@@ -401,6 +413,7 @@ export const useEngineStore = create<EngineState>()(
         clearAll: false,
         frozen: false,
         tick: 0,
+        mediaPlaying: null,
       },
 
       goLive: () => {
@@ -422,6 +435,7 @@ export const useEngineStore = create<EngineState>()(
             blackout: false,
             clearAll: false,
             tick: st.live.tick + 1,
+            mediaPlaying: null,
           },
         }));
       },
@@ -435,14 +449,14 @@ export const useEngineStore = create<EngineState>()(
           if (!pres) return st;
           const next = Math.min(pres.slides.length - 1, st.live.slideIndex + 1);
           if (next === st.live.slideIndex) return st;
-          return { live: { ...st.live, slideIndex: next, tick: st.live.tick + 1 } };
+          return { live: { ...st.live, slideIndex: next, tick: st.live.tick + 1, mediaPlaying: null } };
         }),
 
       livePrev: () =>
         set((st) => {
           const prev = Math.max(0, st.live.slideIndex - 1);
           if (prev === st.live.slideIndex) return st;
-          return { live: { ...st.live, slideIndex: prev, tick: st.live.tick + 1 } };
+          return { live: { ...st.live, slideIndex: prev, tick: st.live.tick + 1, mediaPlaying: null } };
         }),
 
       liveGoTo: (index) =>
@@ -450,12 +464,15 @@ export const useEngineStore = create<EngineState>()(
           const pres = st.presentations.find((p) => p.id === st.live.presentationId);
           if (!pres) return st;
           const idx = Math.max(0, Math.min(pres.slides.length - 1, index));
-          return { live: { ...st.live, slideIndex: idx, tick: st.live.tick + 1 } };
+          return { live: { ...st.live, slideIndex: idx, tick: st.live.tick + 1, mediaPlaying: null } };
         }),
 
       setBlackout: (v) => set((st) => ({ live: { ...st.live, blackout: v } })),
       setClearAll: (v) => set((st) => ({ live: { ...st.live, clearAll: v } })),
       setFrozen: (v) => set((st) => ({ live: { ...st.live, frozen: v } })),
+
+      setMediaPlaying: (v) =>
+        set((st) => ({ live: { ...st.live, mediaPlaying: v, tick: st.live.tick + 1 } })),
 
       liveApply: () =>
         set((st) => {
@@ -466,8 +483,62 @@ export const useEngineStore = create<EngineState>()(
           if (!pres) return st;
           const selIdx = pres.slides.findIndex((x) => x.id === st.selectedSlideId);
           const slideIndex = selIdx >= 0 ? selIdx : st.live.slideIndex;
-          return { live: { ...st.live, slideIndex, tick: st.live.tick + 1 } };
+          const changed = slideIndex !== st.live.slideIndex;
+          return {
+            live: {
+              ...st.live,
+              slideIndex,
+              tick: st.live.tick + 1,
+              mediaPlaying: changed ? null : st.live.mediaPlaying,
+            },
+          };
         }),
+
+      addSlideFromMedia: (presentationId, path, fileType, name, afterSlideId) => {
+        const pres = get().presentations.find((p) => p.id === presentationId);
+        if (!pres) return;
+        const base = blankPresentation().slides[0];
+        const slide: Slide = {
+          ...base,
+          id: uid(),
+          name: name || (fileType === "video" ? "Video" : "Image"),
+          kind: fileType === "video" ? "video" : "image",
+          objects: base.objects.map((o) => ({ ...o })),
+        };
+        slide.media = {
+          ...slide.media,
+          enabled: true,
+          visible: true,
+          path,
+          file: undefined,
+          fileType,
+          autoplay: fileType === "video",
+          playing: fileType === "video",
+          loop: false,
+          muted: false,
+          volume: 1,
+          position: { x: 0.5, y: 0.5 },
+          size: { width: 0.8, height: 0.8 },
+        };
+        // a media slide is the video/image — no countdown clutter by default
+        slide.timer = { ...slide.timer, visible: false };
+        slide.clock = { ...slide.clock, visible: false };
+        slide.message = { ...slide.message, visible: false };
+        slide.title = { ...slide.title, visible: false };
+        set((st) => ({
+          past: [...st.past.slice(-49), st.presentations],
+          future: [],
+          presentations: patchPresentation(st.presentations, presentationId, (p) => {
+            const idx = afterSlideId
+              ? p.slides.findIndex((x) => x.id === afterSlideId)
+              : p.slides.length - 1;
+            const slides = [...p.slides];
+            slides.splice(idx + 1, 0, slide);
+            return { ...p, slides };
+          }),
+          selectedSlideId: slide.id,
+        }));
+      },
 
       pasteSlide: (presentationId, afterSlideId) => {
         const clip = get().slideClipboard;

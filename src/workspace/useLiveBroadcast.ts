@@ -9,9 +9,16 @@ function buildPayload(): LivePayload | null {
   const s = useEngineStore.getState();
   const pres = s.presentations.find((p) => p.id === s.live.presentationId);
   const slide = pres?.slides[s.live.slideIndex] ?? null;
+  const snap = slide ? (JSON.parse(JSON.stringify(slide)) as typeof slide) : null;
+  if (snap) {
+    // Effective media playback on the output: operator override wins,
+    // otherwise the slide's own autoplay/playing config drives it.
+    const playing = s.live.mediaPlaying ?? (snap.media.autoplay || snap.media.playing);
+    snap.media = { ...snap.media, playing };
+  }
   return {
     isLive: s.live.isLive,
-    slide: slide ? JSON.parse(JSON.stringify(slide)) : null,
+    slide: snap,
     slideIndex: s.live.slideIndex,
     slideCount: pres?.slides.length ?? 0,
     blackout: s.live.blackout,

@@ -120,7 +120,7 @@ export function AudienceWindow() {
         <AnimatePresence mode="popLayout">
           {showContent && (
             <motion.div
-              key={`${slide.id}-${payload?.tick ?? 0}`}
+              key={slide.id}
               initial={v.initial}
               animate={v.animate}
               exit={v.exit}

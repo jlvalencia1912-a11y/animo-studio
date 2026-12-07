@@ -1,4 +1,4 @@
-import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Eraser, MonitorUp, Send, MonitorCog } from "lucide-react";
+import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Play, Eraser, MonitorUp, Send, MonitorCog, FolderOpen } from "lucide-react";
 import { openAudienceWindow, closeAudienceWindow, toggleAudienceFullscreen, moveAudienceToNextMonitor } from "./outputWindow";
 import { uid } from "../engine/types";
 import { DEFAULT_TEXT_BOX } from "../timer/types";
@@ -9,7 +9,15 @@ import type { Presentation } from "../engine/types";
 /** Workspace toolbar: presentation switcher, undo/redo, autosave status.
  *  Output selector / Apply / Live indicator land in Milestone C with the
  *  audience output — no dead buttons before then. */
-export function TopToolbar({ presentation }: { presentation: Presentation }) {
+export function TopToolbar({
+  presentation,
+  mediaOpen,
+  onToggleMedia,
+}: {
+  presentation: Presentation;
+  mediaOpen?: boolean;
+  onToggleMedia?: () => void;
+}) {
   const {
     presentations,
     setActivePresentation,
@@ -82,6 +90,21 @@ export function TopToolbar({ presentation }: { presentation: Presentation }) {
         Text
       </button>
 
+      {onToggleMedia && (
+        <button
+          title="Media library — drag videos/images onto slides"
+          onClick={onToggleMedia}
+          className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition ${
+            mediaOpen
+              ? "border-accent bg-accent/10 text-accent"
+              : "border-border text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+          }`}
+        >
+          <FolderOpen className="h-3.5 w-3.5" />
+          Media
+        </button>
+      )}
+
       <div className="flex-1" />
 
       <LiveControls />
@@ -104,6 +127,20 @@ function LiveControls() {
   const setBlackout = useEngineStore((s) => s.setBlackout);
   const setClearAll = useEngineStore((s) => s.setClearAll);
   const setFrozen = useEngineStore((s) => s.setFrozen);
+  const setMediaPlaying = useEngineStore((s) => s.setMediaPlaying);
+  const liveHasVideo = useEngineStore((s) => {
+    const pres = s.presentations.find((p) => p.id === s.live.presentationId);
+    const slide = pres?.slides[s.live.slideIndex];
+    return !!slide && slide.media.enabled && slide.media.visible && slide.media.fileType === "video" && !!(slide.media.path || slide.media.file);
+  });
+  // paused means: the effective output state is not-playing — either the
+  // operator explicitly paused, or the slide config doesn't autoplay
+  const mediaPaused = useEngineStore((s) => {
+    if (s.live.mediaPlaying != null) return !s.live.mediaPlaying;
+    const pres = s.presentations.find((p) => p.id === s.live.presentationId);
+    const slide = pres?.slides[s.live.slideIndex];
+    return !(slide?.media.autoplay || slide?.media.playing);
+  });
 
   const btn =
     "rounded-lg p-1.5 transition disabled:opacity-30 text-muted-foreground hover:bg-surface-hover hover:text-foreground";
@@ -144,6 +181,15 @@ function LiveControls() {
             <Send className="h-3 w-3" />
             Apply
           </button>
+          {liveHasVideo && (
+            <button
+              title={mediaPaused ? "Play media on output" : "Pause media on output"}
+              onClick={() => setMediaPlaying(mediaPaused)}
+              className={`${btn} ${mediaPaused ? "" : "text-accent"}`}
+            >
+              {mediaPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            </button>
+          )}
           <span className="mx-0.5 h-4 w-px bg-border" />
           <button
             title={live.blackout ? "Un-blackout" : "Blackout output"}

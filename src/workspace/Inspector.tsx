@@ -1,3 +1,4 @@
+import { open } from "@tauri-apps/plugin-dialog";
 import { useEngineStore } from "../engine/store";
 import type { Slide } from "../engine/types";
 import type { SceneElementKey } from "./sceneUtils";
@@ -402,6 +403,44 @@ export function Inspector({
       )}
       {key === "media" && (
         <>
+          <Row label="Source">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <span className="min-w-0 flex-1 truncate text-[11px] text-foreground" title={cfg.path ?? cfg.file ?? ""}>
+                {cfg.fileName ?? (cfg.path || cfg.file ? (cfg.path ?? cfg.file)!.split("/").pop() : "No media")}
+              </span>
+              <button
+                className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground hover:opacity-90"
+                onClick={async () => {
+                  const picked = await open({
+                    multiple: false,
+                    filters: [
+                      { name: "Media", extensions: ["mp4", "mov", "webm", "mkv", "avi", "m4v", "png", "jpg", "jpeg", "webp", "gif"] },
+                    ],
+                  });
+                  if (typeof picked === "string") {
+                    const isVideo = /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(picked);
+                    patchCfg({
+                      path: picked,
+                      file: undefined,
+                      fileType: isVideo ? "video" : "image",
+                      playing: isVideo ? cfg.playing : false,
+                    });
+                  }
+                }}
+              >
+                Choose…
+              </button>
+              {(cfg.path || cfg.file) && (
+                <button
+                  className="shrink-0 rounded bg-danger/20 px-1.5 py-0.5 text-[10px] font-medium text-danger hover:bg-danger/30"
+                  onClick={() => patchCfg({ path: undefined, file: undefined, playing: false })}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </Row>
+          <Row label="Autoplay"><Check value={cfg.autoplay} onChange={(v) => patchCfg({ autoplay: v })} /></Row>
           <Row label="Volume"><Slider value={cfg.volume} onChange={(v) => patchCfg({ volume: v })} /></Row>
           <Row label="Muted"><Check value={cfg.muted} onChange={(v) => patchCfg({ muted: v })} /></Row>
           <Row label="Loop"><Check value={cfg.loop} onChange={(v) => patchCfg({ loop: v })} /></Row>

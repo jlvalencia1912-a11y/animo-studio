@@ -142,7 +142,7 @@ export function SlideCanvas({
   const state = slideToPresentationState(slide);
 
   return (
-    <div ref={wrapRef} className="relative min-h-0 flex-1 overflow-hidden bg-black/40">
+    <div ref={wrapRef} data-media-drop className="relative min-h-0 flex-1 overflow-hidden bg-black/40">
       <div
         className="absolute overflow-hidden rounded-lg border border-border shadow-2xl"
         style={{
@@ -159,6 +159,7 @@ export function SlideCanvas({
             state={state}
             containerWidth={stage.width}
             containerHeight={stage.height}
+            muteMedia
             renderBackground
           />
         </div>
