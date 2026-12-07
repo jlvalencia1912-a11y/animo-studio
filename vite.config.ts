@@ -10,7 +10,7 @@ export default defineConfig({
   server: {
     port: 1430,
     strictPort: true,
-    host: host || "127.0.0.1",
+    host: host || false,
     hmr: host
       ? { protocol: "ws", host, port: 1431 }
       : undefined,
