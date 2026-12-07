@@ -5,10 +5,13 @@ import { DEFAULT_PRESET } from "../timer/types";
 import { uid, type Presentation, type Slide, type SlideKind } from "./types";
 
 export function inferSlideKind(preset: Preset): SlideKind {
-  if (preset.media?.visible && (preset.media.file || preset.media.path)) {
+  // Note: bible/song/media default to visible:true but enabled:false in a
+  // blank scene — kind inference must respect the enabled flags, not just
+  // visibility, or every blank slide would masquerade as Scripture.
+  if (preset.media?.enabled && preset.media?.visible && (preset.media.file || preset.media.path)) {
     return preset.media.fileType === "image" ? "image" : "video";
   }
-  if (preset.bible?.visible) return "bible";
+  if (preset.bible?.enabled && preset.bible?.visible) return "bible";
   if (preset.song?.visible) return "song";
   if (preset.timer?.visible) return "timer";
   return "custom";
