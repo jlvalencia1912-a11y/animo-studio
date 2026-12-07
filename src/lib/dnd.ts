@@ -18,6 +18,7 @@ import {
   type ScannedFile,
 } from "./library";
 import { isImagePath, isMediaPath, isVideoPath } from "../types";
+import { useEngineStore } from "../engine/store";
 
 /** Resolve "view" to the concrete section/playlist currently on screen. */
 export function resolveDropTarget(
@@ -113,6 +114,92 @@ export function startTrackDrag(ids: string[], startX: number, startY: number) {
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
+}
+
+/** Import OS-dropped paths into the presentation workspace: files land in
+ *  the media library (so they persist) and are placed onto slides — either
+ *  the specific slide thumbnail hit, or as new media slides. */
+export async function importPathsToWorkspace(
+  paths: string[],
+  hit: string,
+): Promise<void> {
+  const store = useAppStore.getState();
+  const media = paths.filter((p) => isMediaPath(p) || isImagePath(p));
+  const rest = paths.filter((p) => !isMediaPath(p) && !isImagePath(p));
+
+  const files: ScannedFile[] = [];
+  store.setScanning(true);
+  try {
+    const direct = media.filter((p) => !isImagePath(p));
+    if (direct.length) files.push(...(await scanFiles(direct)).files);
+    if (rest.length) files.push(...(await scanFoldersRaw(rest)).files);
+  } finally {
+    useAppStore.getState().setScanning(false);
+  }
+  // Images aren't scannable media — synthesize minimal entries so they still
+  // land in the library.
+  for (const img of media.filter((p) => isImagePath(p))) {
+    files.push({
+      path: img,
+      fileName: img.split("/").pop() ?? img,
+      title: img.split("/").pop() ?? img,
+      artist: "",
+      album: "",
+      trackNumber: null,
+      durationSeconds: 0,
+      format: "image",
+      fileSize: 0,
+      mtimeMs: Date.now(),
+      readError: null,
+    });
+  }
+  if (!files.length) return;
+
+  // Persist everything into the library first
+  await addFilesAsTracks(files, null);
+
+  // Then place videos/images into the active presentation
+  const engine = useEngineStore.getState();
+  const presId = engine.activePresentationId;
+  if (!presId) return;
+  const placeable = files.filter((f) => isVideoPath(f.path) || isImagePath(f.path));
+  if (!placeable.length) return;
+
+  if (hit !== "workspace") {
+    // dropped on a specific slide thumbnail — assign the first file to it
+    const f = placeable[0];
+    const pres = engine.presentations.find((p) => p.id === presId);
+    const slide = pres?.slides.find((x) => x.id === hit);
+    if (slide) {
+      const video = isVideoPath(f.path);
+      engine.mutateSlide(presId, hit, (draft) => ({
+        media: {
+          ...draft.media,
+          path: f.path,
+          file: undefined,
+          fileType: video ? ("video" as const) : ("image" as const),
+          enabled: true,
+          visible: true,
+          autoplay: video,
+        },
+      }));
+    }
+  } else {
+    // canvas or drawer — one new slide per file, after the selected slide
+    let afterId = useEngineStore.getState().selectedSlideId ?? undefined;
+    for (const f of placeable) {
+      useEngineStore
+        .getState()
+        .addSlideFromMedia(
+          presId,
+          f.path,
+          isVideoPath(f.path) ? "video" : "image",
+          f.title || f.fileName,
+          afterId,
+        );
+      afterId = useEngineStore.getState().selectedSlideId ?? afterId;
+    }
+  }
 }
 
 /** Import OS-dropped paths (files and/or folders) into a section or playlist. */
@@ -216,6 +303,19 @@ export function startFileDropListener(): () => void {
       if (!sameTarget(next, s.dropTarget)) s.setDropTarget(next);
     } else if (e.payload.type === "drop") {
       const { x, y } = e.payload.position;
+      // Workspace drops win: slides, canvas, and the media drawer import the
+      // files into the library AND place them in the presentation.
+      const el = document.elementFromPoint(x / scale, y / scale);
+      const wsHit =
+        el?.closest<HTMLElement>("[data-slide-id]")?.dataset.slideId ??
+        (el?.closest<HTMLElement>("[data-media-drop],[data-media-drawer]") ? "workspace" : null);
+      if (wsHit) {
+        s.setDropTarget(null);
+        importPathsToWorkspace(e.payload.paths, wsHit).catch((err) =>
+          useAppStore.getState().setPlaybackError(`Import failed: ${String(err)}`),
+        );
+        return;
+      }
       const target = targetFromPoint(x / scale, y / scale);
       s.setDropTarget(null);
       if (target) {

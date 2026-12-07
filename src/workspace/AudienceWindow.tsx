@@ -132,6 +132,7 @@ export function AudienceWindow() {
                 containerWidth={stage.width}
                 containerHeight={stage.height}
                 renderBackground
+                mediaControls={false}
               />
             </motion.div>
           )}

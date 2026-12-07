@@ -160,6 +160,7 @@ export function SlideCanvas({
             containerWidth={stage.width}
             containerHeight={stage.height}
             muteMedia
+            mediaControls={false}
             renderBackground
           />
         </div>

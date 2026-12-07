@@ -1,4 +1,5 @@
 import { memo, useRef, useEffect } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import type { PresentationState } from "../types";
 import { getFeatherMaskStyle } from "../utils/mask";
 import { BackgroundRenderer } from "./Canvas/BackgroundRenderer";
@@ -18,6 +19,14 @@ interface PresentationViewProps {
    *  pass this — the audience output is the one authoritative audio source,
    *  which is what prevents echo/double playback. */
   muteMedia?: boolean;
+  /** Show native video controls. Never appropriate on audience output or
+   *  editor surfaces — only the timer module's own presentation window
+   *  historically used them. */
+  mediaControls?: boolean;
+}
+
+function mediaSource(media: { path?: string; file?: string }): string | undefined {
+  return media.path ? convertFileSrc(media.path) : media.file;
 }
 
 function PresentationViewInner({
@@ -26,6 +35,7 @@ function PresentationViewInner({
   containerHeight,
   renderBackground = true,
   muteMedia = false,
+  mediaControls = true,
 }: PresentationViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -132,7 +142,7 @@ function PresentationViewInner({
           />
         </div>
       )}
-      {state.media.enabled && state.media.visible && state.media.file && (
+      {state.media.enabled && state.media.visible && mediaSource(state.media) && (
         <div
           className="absolute flex items-center justify-center overflow-hidden"
           style={{
@@ -146,13 +156,13 @@ function PresentationViewInner({
         >
           {state.media.fileType === "video" ? (
             <video
-              key={state.media.file}
+              key={mediaSource(state.media)}
               ref={videoRef}
-              src={state.media.file}
+              src={mediaSource(state.media)}
               autoPlay={state.media.autoplay && (muteMedia || state.media.muted)}
               loop={state.media.loop}
               muted={muteMedia || state.media.muted}
-              controls
+              controls={mediaControls}
               playsInline
               onLoadedMetadata={() => {
                 if (videoRef.current) {
@@ -182,8 +192,8 @@ function PresentationViewInner({
             />
           ) : (
             <img
-              key={state.media.file}
-              src={state.media.file}
+              key={mediaSource(state.media)}
+              src={mediaSource(state.media)}
               alt="Media"
               className="h-full w-full"
               style={{ objectFit: "contain", opacity: state.media.opacity }}

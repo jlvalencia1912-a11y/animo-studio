@@ -99,7 +99,7 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="flex h-full w-56 shrink-0 flex-col border-r border-border bg-surface">
+    <div data-media-drawer className="flex h-full w-56 shrink-0 flex-col border-r border-border bg-surface">
       <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
         <span className="flex-1 text-xs font-semibold text-foreground">Media Library</span>
         <button onClick={onClose} className="rounded p-0.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground">
@@ -149,7 +149,7 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <div className="border-t border-border px-2 py-1 text-[10px] text-muted-foreground">
-        Drag onto a slide thumbnail or the canvas. + creates a new slide.
+        Drag onto a slide thumbnail or the canvas. + creates a new slide. You can also drop files from Finder straight onto slides.
       </div>
       {drag?.active && (
         <div

@@ -162,6 +162,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
                   containerWidth={THUMB_W}
                   containerHeight={THUMB_H}
                   muteMedia
+                  mediaControls={false}
                   renderBackground
                 />
               </div>
