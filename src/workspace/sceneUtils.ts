@@ -4,7 +4,7 @@
 //  - scene elements (timer/message/title/clock/media/song): `position`+`size`,
 //    CENTER-anchored normalized coords
 //  - canvas objects (logo/qr/textbox): flat `x`/`y`/`width`/`height`,
-//    TOP-LEFT-anchored normalized coords
+//    also CENTER-anchored (rendered with translate(-50%,-50%))
 // The editor normalizes everything to top-left boxes and converts back on write.
 import type { PresentationState } from "../timer/types";
 import type { Slide } from "../engine/types";
@@ -72,8 +72,16 @@ export function sceneElements(slide: Slide): ElementBox[] {
     if (!o.visible) continue;
     // CanvasObject is a union without a discriminant — infer by shape:
     // logos have a file, QR codes a value, everything else is a text box.
+    // NOTE: object x/y is the CENTER (rendered with translate(-50%,-50%)).
     const label = "value" in o ? "QR code" : "file" in o ? "Logo" : "Text box";
-    out.push({ key: `object:${o.id}`, label, left: o.x, top: o.y, width: o.width, height: o.height });
+    out.push({
+      key: `object:${o.id}`,
+      label,
+      left: o.x - o.width / 2,
+      top: o.y - o.height / 2,
+      width: o.width,
+      height: o.height,
+    });
   }
   return out;
 }
@@ -94,7 +102,15 @@ export function boxPatch(
     const id = key.slice(7);
     return {
       objects: slide.objects.map((o) =>
-        o.id === id ? { ...o, x: box.left, y: box.top, width: box.width, height: box.height } : o,
+        o.id === id
+          ? {
+              ...o,
+              x: box.left + box.width / 2,
+              y: box.top + box.height / 2,
+              width: box.width,
+              height: box.height,
+            }
+          : o,
       ),
     };
   }
@@ -102,4 +118,42 @@ export function boxPatch(
   const size = { width: box.width, height: box.height };
   const k = key as "timer" | "message" | "title" | "clock" | "media" | "song";
   return { [k]: { ...slide[k], position, size } } as Partial<Slide>;
+}
+
+/** Build a slide patch that scales the font size of a text-bearing element.
+ *  Fonts in the overlay renderers scale with the STAGE, not the box — so a
+ *  resize gesture must scale the font value itself to feel like the text
+ *  grows/shrinks with the box (ProPresenter behavior). */
+export function fontScalePatch(
+  slide: Slide,
+  key: SceneElementKey,
+  scale: number,
+  startFontSize: number | null,
+): Partial<Slide> {
+  if (startFontSize == null) return {};
+  const next = Math.max(4, Math.round(startFontSize * scale));
+  if (key.startsWith("object:")) {
+    const id = key.slice(7);
+    return {
+      objects: slide.objects.map((o) =>
+        o.id === id && "fontSize" in o ? { ...o, fontSize: next } : o,
+      ),
+    };
+  }
+  const k = key as "timer" | "message" | "title" | "clock" | "media" | "song";
+  const cfg = slide[k] as unknown as { style?: { fontSize?: number } };
+  if (!cfg?.style || cfg.style.fontSize == null) return {};
+  return {
+    [k]: { ...slide[k], style: { ...(slide[k] as never as { style: object }).style, fontSize: next } },
+  } as Partial<Slide>;
+}
+
+/** Read the current font size of a text-bearing element, if it has one. */
+export function elementFontSize(slide: Slide, key: SceneElementKey): number | null {
+  if (key.startsWith("object:")) {
+    const o = slide.objects.find((x) => x.id === key.slice(7));
+    return o && "fontSize" in o ? o.fontSize : null;
+  }
+  const cfg = slide[key as "timer"] as unknown as { style?: { fontSize?: number } };
+  return cfg?.style?.fontSize ?? null;
 }

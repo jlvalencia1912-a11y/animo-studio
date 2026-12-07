@@ -6,6 +6,8 @@ import {
   sceneElements,
   slideToPresentationState,
   boxPatch,
+  fontScalePatch,
+  elementFontSize,
   type SceneElementKey,
 } from "./sceneUtils";
 
@@ -15,6 +17,7 @@ interface DragState {
   startMouseX: number;
   startMouseY: number;
   startBox: { left: number; top: number; width: number; height: number };
+  startFontSize: number | null;
 }
 
 /** Interactive slide editor: renders the scene with the existing
@@ -74,6 +77,24 @@ export function SlideCanvas({
     [mutateSlide, presentationId, slide.id],
   );
 
+  const applyFontScale = useCallback(
+    (key: SceneElementKey, scale: number, startFontSize: number) => {
+      mutateSlide(
+        presentationId,
+        slide.id,
+        (sl) => fontScalePatch(sl, key, scale, startFontSize),
+        { undoable: false },
+      );
+    },
+    [mutateSlide, presentationId, slide.id],
+  );
+
+  // refs so the window-level drag effect always calls the latest version
+  const mutateRef = useRef(applyBox);
+  const fontScaleRef = useRef(applyFontScale);
+  mutateRef.current = applyBox;
+  fontScaleRef.current = applyFontScale;
+
   // Drag tracking on window so leaving the stage mid-drag doesn't stick.
   useEffect(() => {
     if (!drag) return;
@@ -92,19 +113,20 @@ export function SlideCanvas({
       const dy = dyPx / stage.height;
       const b = drag.startBox;
       if (drag.mode === "move") {
-        applyBox(drag.key, {
+        mutateRef.current(drag.key, {
           left: b.left + dx,
           top: b.top + dy,
           width: b.width,
           height: b.height,
         });
       } else {
-        applyBox(drag.key, {
-          left: b.left,
-          top: b.top,
-          width: Math.max(0.03, b.width + dx),
-          height: Math.max(0.03, b.height + dy),
-        });
+        const width = Math.max(0.03, b.width + dx);
+        const height = Math.max(0.03, b.height + dy);
+        mutateRef.current(drag.key, { left: b.left, top: b.top, width, height });
+        // ProPresenter feel: the text grows with the box
+        if (drag.startFontSize != null) {
+          fontScaleRef.current(drag.key, width / b.width, drag.startFontSize);
+        }
       }
     };
     const onUp = () => setDrag(null);
@@ -166,6 +188,7 @@ export function SlideCanvas({
                   startMouseX: e.clientX,
                   startMouseY: e.clientY,
                   startBox: { left: b.left, top: b.top, width: b.width, height: b.height },
+                  startFontSize: elementFontSize(slide, b.key),
                 });
               }}
             >
@@ -184,6 +207,7 @@ export function SlideCanvas({
                         startMouseX: e.clientX,
                         startMouseY: e.clientY,
                         startBox: { left: b.left, top: b.top, width: b.width, height: b.height },
+                        startFontSize: elementFontSize(slide, b.key),
                       });
                     }}
                   />

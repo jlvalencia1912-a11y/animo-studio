@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Copy, Trash2, ClipboardPaste, ClipboardCopy } from "lucide-react";
 import { PresentationView } from "../timer/components/PresentationView";
 import { useEngineStore } from "../engine/store";
@@ -7,9 +7,18 @@ import { slideToPresentationState } from "./sceneUtils";
 
 const THUMB_W = 144;
 const THUMB_H = 81; // 16:9
+const GAP = 8;
+
+interface StripDrag {
+  from: number;
+  startX: number;
+  active: boolean;
+  target: number | null;
+}
 
 /** Bottom slide strip: live-rendered thumbnails, click to select,
- *  drag to reorder, add/duplicate/delete/copy/paste. */
+ *  drag horizontally to reorder (pointer-based — HTML5 drag-and-drop is
+ *  unreliable inside a Tauri webview with OS file-drop enabled). */
 export function SlideStrip({ presentation }: { presentation: Presentation }) {
   const {
     selectedSlideId,
@@ -23,10 +32,49 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
     pasteSlide,
     slideClipboard,
   } = useEngineStore();
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [drag, setDrag] = useState<StripDrag | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<StripDrag | null>(null);
+  dragRef.current = drag;
+  // mouseup clears the drag state before the click event fires, so click
+  // suppression after a reorder gesture needs its own ref
+  const suppressClick = useRef(false);
+
+  // window-level move/up tracking for the reorder gesture
+  useEffect(() => {
+    if (!drag) return;
+    const onMove = (e: MouseEvent) => {
+      const d = dragRef.current;
+      const strip = scrollRef.current;
+      if (!d || !strip) return;
+      const dist = Math.abs(e.clientX - d.startX);
+      if (!d.active && dist < 6) return;
+      const rect = strip.getBoundingClientRect();
+      const x = e.clientX - rect.left + strip.scrollLeft - 8; // 8 = px-2 padding
+      const slot = Math.max(
+        0,
+        Math.min(presentation.slides.length - 1, Math.floor(x / (THUMB_W + GAP))),
+      );
+      setDrag({ ...d, active: true, target: slot });
+    };
+    const onUp = () => {
+      const d = dragRef.current;
+      if (d?.active && d.target != null && d.target !== d.from) {
+        reorderSlides(presentation.id, d.from, d.target);
+      }
+      suppressClick.current = !!d?.active;
+      setDrag(null);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [drag != null, presentation.id, presentation.slides.length, reorderSlides]);
 
   return (
-    <div className="flex h-32 shrink-0 flex-col border-t border-border bg-surface">
+    <div className="flex h-32 shrink-0 flex-col border-t border-border bg-surface select-none">
       <div className="flex items-center gap-1 border-b border-border px-2 py-1">
         <span className="mr-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Slides
@@ -70,44 +118,40 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
+        {drag?.active && (
+          <span className="ml-2 text-[10px] text-muted-foreground">
+            release to move slide {drag.from + 1} to position {(drag.target ?? drag.from) + 1}
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-1 items-center gap-2 overflow-x-auto px-2 py-1.5">
+      <div ref={scrollRef} className="flex flex-1 items-center gap-2 overflow-x-auto px-2 py-1.5">
         {presentation.slides.map((slide, i) => {
           const selected = slide.id === selectedSlideId;
+          const isDropTarget = drag?.active && drag.target === i && drag.target !== drag.from;
+          const isDragged = drag?.active && drag.from === i;
           return (
             <div
               key={slide.id}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData("text/animo-slide-index", String(i));
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              onDragOver={(e) => {
-                if (e.dataTransfer.types.includes("text/animo-slide-index")) {
-                  e.preventDefault();
-                  setDropIndex(i);
-                }
-              }}
-              onDragLeave={() => setDropIndex((d) => (d === i ? null : d))}
-              onDrop={(e) => {
+              onMouseDown={(e) => {
                 e.preventDefault();
-                const from = parseInt(e.dataTransfer.getData("text/animo-slide-index"), 10);
-                if (!isNaN(from) && from !== i) reorderSlides(presentation.id, from, i);
-                setDropIndex(null);
+                setDrag({ from: i, startX: e.clientX, active: false, target: null });
               }}
-              onDragEnd={() => setDropIndex(null)}
               onClick={() => {
+                if (suppressClick.current) {
+                  suppressClick.current = false;
+                  return;
+                }
                 setSelectedSlide(slide.id);
                 selectElement(null);
               }}
-              className={`relative shrink-0 cursor-pointer overflow-hidden rounded-md border-2 transition ${
-                selected
-                  ? "border-accent shadow-lg"
-                  : dropIndex === i
-                    ? "border-warning"
+              className={`relative shrink-0 cursor-grab overflow-hidden rounded-md border-2 transition ${
+                isDropTarget
+                  ? "border-warning"
+                  : selected
+                    ? "border-accent shadow-lg"
                     : "border-border hover:border-accent/50"
-              }`}
+              } ${isDragged ? "opacity-40" : ""}`}
               style={{ width: THUMB_W, height: THUMB_H }}
               title={slide.name || `Slide ${i + 1}`}
             >
