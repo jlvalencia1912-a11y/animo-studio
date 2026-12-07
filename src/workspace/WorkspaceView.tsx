@@ -5,6 +5,7 @@ import { TopToolbar } from "./TopToolbar";
 import { SlideCanvas } from "./SlideCanvas";
 import { Inspector } from "./Inspector";
 import { SlideStrip } from "./SlideStrip";
+import { useLiveBroadcast } from "./useLiveBroadcast";
 
 /** The Milestone B workspace: toolbar on top, canvas + inspector in the
  *  middle, slide strip along the bottom. */
@@ -14,6 +15,8 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
   const redo = useEngineStore((s) => s.redo);
   const copySlide = useEngineStore((s) => s.copySlide);
   const pasteSlide = useEngineStore((s) => s.pasteSlide);
+
+  useLiveBroadcast();
 
   const slide =
     presentation.slides.find((s) => s.id === selectedSlideId) ??

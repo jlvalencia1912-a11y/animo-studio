@@ -1,4 +1,5 @@
-import { Undo2, Redo2, Check, Type } from "lucide-react";
+import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Eraser, MonitorUp, Send, MonitorCog } from "lucide-react";
+import { openAudienceWindow, closeAudienceWindow, toggleAudienceFullscreen, moveAudienceToNextMonitor } from "./outputWindow";
 import { uid } from "../engine/types";
 import { DEFAULT_TEXT_BOX } from "../timer/types";
 import { useEngineStore as useEngine } from "../engine/store";
@@ -83,10 +84,115 @@ export function TopToolbar({ presentation }: { presentation: Presentation }) {
 
       <div className="flex-1" />
 
+      <LiveControls />
+
       <span className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Every edit is saved automatically">
         <Check className="h-3.5 w-3.5 text-success" />
         Auto-saved
       </span>
+    </div>
+  );
+}
+
+function LiveControls() {
+  const live = useEngineStore((s) => s.live);
+  const goLive = useEngineStore((s) => s.goLive);
+  const stopLive = useEngineStore((s) => s.stopLive);
+  const liveNext = useEngineStore((s) => s.liveNext);
+  const livePrev = useEngineStore((s) => s.livePrev);
+  const liveApply = useEngineStore((s) => s.liveApply);
+  const setBlackout = useEngineStore((s) => s.setBlackout);
+  const setClearAll = useEngineStore((s) => s.setClearAll);
+  const setFrozen = useEngineStore((s) => s.setFrozen);
+
+  const btn =
+    "rounded-lg p-1.5 transition disabled:opacity-30 text-muted-foreground hover:bg-surface-hover hover:text-foreground";
+
+  return (
+    <div className="flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-1.5 py-0.5">
+      {live.isLive && (
+        <span className="mr-0.5 flex items-center gap-1 text-[10px] font-bold uppercase text-danger" title="On air">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-danger" />
+          Live
+        </span>
+      )}
+      {!live.isLive ? (
+        <button
+          title="Go live — open audience output"
+          onClick={async () => {
+            goLive();
+            await openAudienceWindow().catch(() => {});
+          }}
+          className="flex items-center gap-1 rounded-md bg-danger/90 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-danger"
+        >
+          <Radio className="h-3.5 w-3.5" />
+          Go Live
+        </button>
+      ) : (
+        <>
+          <button title="Previous slide" onClick={livePrev} className={btn}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button title="Next slide" onClick={liveNext} className={btn}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          <button
+            title="Apply — push current edits to the audience output"
+            onClick={liveApply}
+            className="flex items-center gap-1 rounded-md bg-accent px-2 py-1 text-[11px] font-semibold text-accent-foreground transition hover:opacity-90"
+          >
+            <Send className="h-3 w-3" />
+            Apply
+          </button>
+          <span className="mx-0.5 h-4 w-px bg-border" />
+          <button
+            title={live.blackout ? "Un-blackout" : "Blackout output"}
+            onClick={() => setBlackout(!live.blackout)}
+            className={`${btn} ${live.blackout ? "bg-warning/20 text-warning" : ""}`}
+          >
+            <Square className="h-4 w-4 fill-current" />
+          </button>
+          <button
+            title={live.clearAll ? "Restore content" : "Clear all content (background only)"}
+            onClick={() => setClearAll(!live.clearAll)}
+            className={`${btn} ${live.clearAll ? "bg-warning/20 text-warning" : ""}`}
+          >
+            <Eraser className="h-4 w-4" />
+          </button>
+          <button
+            title={live.frozen ? "Unfreeze output" : "Freeze output (holds current frame)"}
+            onClick={() => setFrozen(!live.frozen)}
+            className={`${btn} ${live.frozen ? "bg-accent/20 text-accent" : ""}`}
+          >
+            <Pause className="h-4 w-4" />
+          </button>
+          <span className="mx-0.5 h-4 w-px bg-border" />
+          <button
+            title="Audience window: fullscreen toggle"
+            onClick={() => toggleAudienceFullscreen()}
+            className={btn}
+          >
+            <MonitorUp className="h-4 w-4" />
+          </button>
+          <button
+            title="Move audience window to next monitor"
+            onClick={() => moveAudienceToNextMonitor()}
+            className={btn}
+          >
+            <MonitorCog className="h-4 w-4" />
+          </button>
+          <button
+            title="Stop live — close audience output"
+            onClick={async () => {
+              stopLive();
+              await closeAudienceWindow().catch(() => {});
+            }}
+            className="rounded-md px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:bg-danger/20 hover:text-danger"
+          >
+            Stop
+          </button>
+        </>
+      )}
     </div>
   );
 }

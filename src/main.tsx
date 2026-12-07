@@ -5,6 +5,7 @@ import { MiniPlayer } from "./components/MiniPlayer";
 import { VideoWindow } from "./components/VideoWindow";
 import { BannerWindow } from "./components/BannerWindow";
 import { Layout as TimerLayout } from "./timer/components/Layout";
+import { AudienceWindow } from "./workspace/AudienceWindow";
 import "./index.css";
 
 const params = new URLSearchParams(window.location.search);
@@ -12,10 +13,13 @@ const isMini = params.get("mini") === "true";
 const isVideo = params.get("video") === "true";
 const isBanner = params.get("banner") === "true";
 const isPresentation = params.get("presentation") === "true";
+const isOutput = params.get("output") === "true";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isPresentation ? (
+    {isOutput ? (
+      <AudienceWindow />
+    ) : isPresentation ? (
       <TimerLayout />
     ) : isVideo ? (
       <VideoWindow />

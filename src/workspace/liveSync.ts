@@ -1,0 +1,40 @@
+// Operator ↔ audience sync channel. The operator broadcasts immutable
+// snapshots of the live payload; the audience window never reads the
+// engine store directly, which is what guarantees edits don't leak onto
+// the live output before Apply / slide change.
+import { emitTo } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
+import type { Slide } from "../engine/types";
+
+const CHANNEL = "animo:live-state";
+const READY = "animo:audience-ready";
+const LABEL = "audience";
+
+export interface LivePayload {
+  isLive: boolean;
+  slide: Slide | null;
+  slideIndex: number;
+  slideCount: number;
+  blackout: boolean;
+  clearAll: boolean;
+  tick: number;
+}
+
+export function broadcastLiveState(payload: LivePayload): void {
+  emitTo(LABEL, CHANNEL, payload).catch(() => {
+    // audience window not open — fine, it requests state when it appears
+  });
+}
+
+export function onLiveState(cb: (payload: LivePayload) => void): Promise<() => void> {
+  return listen<LivePayload>(CHANNEL, (e) => cb(e.payload));
+}
+
+/** Audience → operator handshake: when the window opens it asks for state. */
+export function notifyAudienceReady(): void {
+  emitTo("main", READY, true).catch(() => {});
+}
+
+export function onAudienceReady(cb: () => void): Promise<() => void> {
+  return listen(READY, () => cb());
+}

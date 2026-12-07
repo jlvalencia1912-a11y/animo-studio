@@ -28,6 +28,30 @@ interface EngineState {
   /** Push a one-time undo snapshot — used at the start of continuous gestures
    *  (drags, resizes) that then mutate with undoable:false. */
   snapshot: () => void;
+
+  // --- Milestone C: live output state (transient) ---
+  live: {
+    isLive: boolean;
+    presentationId: string | null;
+    slideIndex: number;
+    blackout: boolean;
+    clearAll: boolean;
+    frozen: boolean;
+    /** increments every time the audience window should re-render even if
+     *  other fields are unchanged (re-apply). */
+    tick: number;
+  };
+  goLive: () => void;
+  stopLive: () => void;
+  liveNext: () => void;
+  livePrev: () => void;
+  liveGoTo: (index: number) => void;
+  setBlackout: (v: boolean) => void;
+  setClearAll: (v: boolean) => void;
+  setFrozen: (v: boolean) => void;
+  /** Re-send the current slide to the audience — the Apply action: edits are
+   *  invisible on the output until this is pressed. */
+  liveApply: () => void;
   /** Deep-merge a partial scene patch into a slide; fn form gets the slide. */
   mutateSlide: (
     presentationId: string,
@@ -367,6 +391,73 @@ export const useEngineStore = create<EngineState>()(
         const slide = pres?.slides.find((x) => x.id === slideId);
         if (slide) set({ slideClipboard: JSON.parse(JSON.stringify(slide)) });
       },
+
+      // --- Milestone C implementations ---
+      live: {
+        isLive: false,
+        presentationId: null,
+        slideIndex: 0,
+        blackout: false,
+        clearAll: false,
+        frozen: false,
+        tick: 0,
+      },
+
+      goLive: () => {
+        const s = get();
+        const presId = s.activePresentationId;
+        if (!presId) return;
+        const pres = s.presentations.find((p) => p.id === presId);
+        if (!pres) return;
+        const selIdx = Math.max(
+          0,
+          pres.slides.findIndex((x) => x.id === s.selectedSlideId),
+        );
+        set((st) => ({
+          live: {
+            ...st.live,
+            isLive: true,
+            presentationId: presId,
+            slideIndex: selIdx,
+            blackout: false,
+            clearAll: false,
+            tick: st.live.tick + 1,
+          },
+        }));
+      },
+
+      stopLive: () =>
+        set((st) => ({ live: { ...st.live, isLive: false, blackout: false, clearAll: false } })),
+
+      liveNext: () =>
+        set((st) => {
+          const pres = st.presentations.find((p) => p.id === st.live.presentationId);
+          if (!pres) return st;
+          const next = Math.min(pres.slides.length - 1, st.live.slideIndex + 1);
+          if (next === st.live.slideIndex) return st;
+          return { live: { ...st.live, slideIndex: next, tick: st.live.tick + 1 } };
+        }),
+
+      livePrev: () =>
+        set((st) => {
+          const prev = Math.max(0, st.live.slideIndex - 1);
+          if (prev === st.live.slideIndex) return st;
+          return { live: { ...st.live, slideIndex: prev, tick: st.live.tick + 1 } };
+        }),
+
+      liveGoTo: (index) =>
+        set((st) => {
+          const pres = st.presentations.find((p) => p.id === st.live.presentationId);
+          if (!pres) return st;
+          const idx = Math.max(0, Math.min(pres.slides.length - 1, index));
+          return { live: { ...st.live, slideIndex: idx, tick: st.live.tick + 1 } };
+        }),
+
+      setBlackout: (v) => set((st) => ({ live: { ...st.live, blackout: v } })),
+      setClearAll: (v) => set((st) => ({ live: { ...st.live, clearAll: v } })),
+      setFrozen: (v) => set((st) => ({ live: { ...st.live, frozen: v } })),
+
+      liveApply: () => set((st) => ({ live: { ...st.live, tick: st.live.tick + 1 } })),
 
       pasteSlide: (presentationId, afterSlideId) => {
         const clip = get().slideClipboard;

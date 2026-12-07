@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { PresentationView } from "../timer/components/PresentationView";
+import { BackgroundRenderer } from "../timer/components/Canvas/BackgroundRenderer";
+import { slideToPresentationState } from "./sceneUtils";
+import { onLiveState, notifyAudienceReady, type LivePayload } from "./liveSync";
+
+type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
+
+function variantsFor(t: TransitionKind) {
+  switch (t) {
+    case "slide-left":
+      return {
+        initial: { x: "100%", opacity: 1 },
+        animate: { x: 0, opacity: 1 },
+        exit: { x: "-30%", opacity: 0 },
+      };
+    case "slide-up":
+      return {
+        initial: { y: "100%", opacity: 1 },
+        animate: { y: 0, opacity: 1 },
+        exit: { y: "-30%", opacity: 0 },
+      };
+    case "cut":
+      return {
+        initial: { opacity: 1 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0, transition: { duration: 0 } },
+      };
+    case "fade":
+    default:
+      return {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+      };
+  }
+}
+
+/** The audience output window. Renders ONLY the final presentation — no
+ *  chrome, no controls, no editing affordances. Driven exclusively by
+ *  broadcast snapshots from the operator. */
+export function AudienceWindow() {
+  const [payload, setPayload] = useState<LivePayload | null>(null);
+  const [stage, setStage] = useState({ width: 0, height: 0, x: 0, y: 0 });
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    onLiveState((p) => setPayload(p)).then((fn) => {
+      unlisten = fn;
+    });
+    notifyAudienceReady();
+    return () => unlisten?.();
+  }, []);
+
+  // fit a 16:9 stage inside the window, centered on black
+  useEffect(() => {
+    const update = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      let sw = w;
+      let sh = (sw * 9) / 16;
+      if (sh > h) {
+        sh = h;
+        sw = (sh * 16) / 9;
+      }
+      setStage({ width: sw, height: sh, x: (w - sw) / 2, y: (h - sh) / 2 });
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  const slide = payload?.isLive ? payload.slide : null;
+  const transition: TransitionKind = slide?.transition ?? "fade";
+  const v = variantsFor(transition);
+  const showContent = slide && !payload?.blackout && !payload?.clearAll;
+  const showBackgroundOnly = slide && !payload?.blackout && payload?.clearAll;
+
+  return (
+    <div
+      ref={wrapRef}
+      className="fixed inset-0 overflow-hidden bg-black"
+      style={{ cursor: "none" }}
+    >
+      <div
+        className="absolute"
+        style={{ left: stage.x, top: stage.y, width: stage.width, height: stage.height }}
+      >
+        <AnimatePresence mode="popLayout">
+          {showContent && (
+            <motion.div
+              key={`${slide.id}-${payload?.tick ?? 0}`}
+              initial={v.initial}
+              animate={v.animate}
+              exit={v.exit}
+              transition={{ duration: transition === "cut" ? 0 : 0.45, ease: "easeInOut" }}
+              className="absolute inset-0"
+            >
+              <PresentationView
+                state={slideToPresentationState(slide)}
+                containerWidth={stage.width}
+                containerHeight={stage.height}
+                renderBackground
+              />
+            </motion.div>
+          )}
+          {showBackgroundOnly && (
+            <motion.div
+              key={`bg-${slide.id}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="absolute inset-0"
+            >
+              <BackgroundRenderer background={slide.background} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

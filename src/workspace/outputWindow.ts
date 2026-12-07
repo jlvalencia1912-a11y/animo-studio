@@ -1,0 +1,138 @@
+// Management of the audience output window — adapted from the timer's
+// presentation-window logic, but a distinct label/param so the two systems
+// never fight over the same window.
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import {
+  availableMonitors,
+  PhysicalPosition,
+  PhysicalSize,
+} from "@tauri-apps/api/window";
+
+const AUDIENCE_LABEL = "audience";
+
+export async function isAudienceWindowOpen(): Promise<boolean> {
+  try {
+    return (await WebviewWindow.getByLabel(AUDIENCE_LABEL)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export async function openAudienceWindow(): Promise<WebviewWindow | null> {
+  try {
+    const existing = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
+    if (existing) {
+      try {
+        await existing.close();
+      } catch {
+        // ignore
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+
+    const win = new WebviewWindow(AUDIENCE_LABEL, {
+      url: new URL("?output=true", window.location.href).toString(),
+      title: "Animo Studio – Audience",
+      width: 960,
+      height: 540,
+      minWidth: 640,
+      minHeight: 360,
+      fullscreen: false,
+      decorations: false,
+      resizable: true,
+      alwaysOnTop: false,
+      skipTaskbar: false,
+      visible: false,
+      center: true,
+    });
+
+    await Promise.race([
+      new Promise<void>((resolve, reject) => {
+        win.once("tauri://created", async () => {
+          try {
+            await win.unminimize();
+            await win.show();
+          } catch (err) {
+            reject(err);
+            return;
+          }
+          resolve();
+        });
+        win.once("tauri://error", (e) => {
+          reject(new Error(String(e.payload)));
+        });
+      }),
+      new Promise<void>((_, reject) =>
+        setTimeout(() => reject(new Error("Timed out waiting for audience window")), 6000),
+      ),
+    ]);
+
+    return win;
+  } catch (err) {
+    console.error("Failed to open audience window", err);
+    throw err;
+  }
+}
+
+export async function closeAudienceWindow(): Promise<void> {
+  try {
+    const win = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
+    if (win) await win.close();
+  } catch {
+    // ignore
+  }
+}
+
+export async function toggleAudienceFullscreen(): Promise<boolean> {
+  try {
+    const win = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
+    if (!win) return false;
+    const fullscreen = !(await win.isFullscreen());
+    await win.setFullscreen(fullscreen);
+    return fullscreen;
+  } catch {
+    return false;
+  }
+}
+
+export async function setAudienceFullscreen(fullscreen: boolean): Promise<void> {
+  try {
+    const win = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
+    if (!win) return;
+    await win.setFullscreen(fullscreen);
+  } catch {
+    // ignore
+  }
+}
+
+/** Move the audience window to the next monitor and maximize it there. */
+export async function moveAudienceToNextMonitor(): Promise<void> {
+  try {
+    const win = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
+    if (!win) return;
+
+    const monitors = await availableMonitors();
+    if (!monitors.length) return;
+
+    const position = await win.outerPosition();
+    const currentIndex = monitors.findIndex((m) => {
+      const scale = m.scaleFactor || 1;
+      const x = m.position.x / scale;
+      const y = m.position.y / scale;
+      const w = m.size.width / scale;
+      const h = m.size.height / scale;
+      return position.x >= x && position.x < x + w && position.y >= y && position.y < y + h;
+    });
+    const next = monitors[(currentIndex + 1) % monitors.length];
+    const scaleFactor = next.scaleFactor || 1;
+
+    await win.setFullscreen(false);
+    await win.setPosition(new PhysicalPosition(next.position.x / scaleFactor, next.position.y / scaleFactor));
+    await win.setSize(
+      new PhysicalSize(next.size.width / scaleFactor, next.size.height / scaleFactor),
+    );
+    await win.maximize();
+  } catch (err) {
+    console.error("Failed to move audience window", err);
+  }
+}
