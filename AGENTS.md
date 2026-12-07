@@ -48,3 +48,12 @@ After shipping a release build (or when asked to save space), delete regenerable
 artifacts: `src-tauri/target/` (~4.7 GB), `dist/`, and `.DS_Store` files.
 Never delete `src-tauri/binaries/` (bundled yt-dlp + ffmpeg — required),
 `node_modules/`, `.git/`, or source files.
+
+## Dev URL gotcha (cost us a scare)
+`devUrl` in `src-tauri/tauri.conf.json` must stay `http://localhost:1430` — WebKit
+scopes localStorage by origin, so switching to `127.0.0.1` (or any other host)
+orphans all existing dev data (presentations, timer presets, library). Vite binding
+only to IPv6 `::1` is fine — WKWebView reaches it via localhost.
+Keep `@tauri-apps/*` npm packages on the same minor line as the Rust crates in
+`src-tauri/Cargo.toml` — a mismatch (e.g. api 2.13 vs crate 2.12) crashes the whole
+React tree at startup with a blank white window.
