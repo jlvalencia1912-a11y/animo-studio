@@ -90,7 +90,7 @@ export interface MediaConfig {
   enabled: boolean;
   file?: string;
   path?: string;
-  fileType?: "image" | "video";
+  fileType?: "image" | "video" | "audio";
   position: Position;
   size: Size;
   loop: boolean;

@@ -3,9 +3,9 @@
 // Dragging uses pointer events (HTML5 DnD is unreliable in Tauri webviews);
 // drop targets are hit-tested via data attributes on strip thumbs + canvas.
 import { useMemo, useRef, useState } from "react";
-import { Film, Image as ImageIcon, Plus, X, Search } from "lucide-react";
+import { Film, Image as ImageIcon, Music, Plus, X, Search } from "lucide-react";
 import { useAppStore } from "../store";
-import { isVideoPath, isImagePath, type Track } from "../types";
+import { isVideoPath, isImagePath, isAudioPath, type Track } from "../types";
 import { useEngineStore } from "../engine/store";
 
 interface DragState {
@@ -31,7 +31,7 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
   const media = useMemo(() => {
     const q = query.trim().toLowerCase();
     return tracks
-      .filter((t) => isVideoPath(t.path) || isImagePath(t.path))
+      .filter((t) => isVideoPath(t.path) || isImagePath(t.path) || isAudioPath(t.path))
       .filter((t) => !q || t.title.toLowerCase().includes(q) || t.fileName.toLowerCase().includes(q))
       .slice(0, 200);
   }, [tracks, query]);
@@ -46,7 +46,7 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
         ...draft.media,
         path: track.path,
         file: undefined,
-        fileType: video ? ("video" as const) : ("image" as const),
+        fileType: video ? ("video" as const) : isAudioPath(track.path) ? ("audio" as const) : ("image" as const),
         enabled: true,
         visible: true,
         autoplay: video,
@@ -56,7 +56,7 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
 
   const createSlide = (track: Track) => {
     if (!presentation) return;
-    addSlideFromMedia(presentation.id, track.path, isVideoPath(track.path) ? "video" : "image", track.title || track.fileName, selectedSlideId ?? undefined);
+    addSlideFromMedia(presentation.id, track.path, isVideoPath(track.path) ? "video" : isAudioPath(track.path) ? "audio" : "image", track.title || track.fileName, selectedSlideId ?? undefined);
   };
 
   const startDrag = (track: Track, e: React.PointerEvent) => {
@@ -118,7 +118,7 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
       <div className="flex-1 overflow-y-auto p-1">
         {media.length === 0 && (
           <p className="px-2 py-4 text-center text-[11px] text-muted-foreground">
-            No video/image media in the library yet. Add files in the Media module.
+            No media in the library yet — drop files onto the canvas or add them in the Media module.
           </p>
         )}
         {media.map((t) => (
@@ -130,6 +130,8 @@ export function MediaDrawer({ onClose }: { onClose: () => void }) {
           >
             {isVideoPath(t.path) ? (
               <Film className="h-3.5 w-3.5 shrink-0 text-accent" />
+            ) : isAudioPath(t.path) ? (
+              <Music className="h-3.5 w-3.5 shrink-0 text-warning" />
             ) : (
               <ImageIcon className="h-3.5 w-3.5 shrink-0 text-success" />
             )}

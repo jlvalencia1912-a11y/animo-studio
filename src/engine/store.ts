@@ -71,7 +71,7 @@ interface EngineState {
   addSlideFromMedia: (
     presentationId: string,
     path: string,
-    fileType: "video" | "image",
+    fileType: "video" | "image" | "audio",
     name: string,
     afterSlideId?: string,
   ) => void;
@@ -502,7 +502,7 @@ export const useEngineStore = create<EngineState>()(
           ...base,
           id: uid(),
           name: name || (fileType === "video" ? "Video" : "Image"),
-          kind: fileType === "video" ? "video" : "image",
+          kind: fileType === "video" ? "video" : fileType === "audio" ? "audio" : "image",
           objects: base.objects.map((o) => ({ ...o })),
         };
         slide.media = {
@@ -512,8 +512,8 @@ export const useEngineStore = create<EngineState>()(
           path,
           file: undefined,
           fileType,
-          autoplay: fileType === "video",
-          playing: fileType === "video",
+          autoplay: fileType !== "image",
+          playing: fileType !== "image",
           loop: false,
           muted: false,
           volume: 1,

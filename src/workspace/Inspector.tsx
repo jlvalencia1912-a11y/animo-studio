@@ -414,16 +414,17 @@ export function Inspector({
                   const picked = await open({
                     multiple: false,
                     filters: [
-                      { name: "Media", extensions: ["mp4", "mov", "webm", "mkv", "avi", "m4v", "png", "jpg", "jpeg", "webp", "gif"] },
+                      { name: "Media", extensions: ["mp4", "mov", "webm", "mkv", "avi", "m4v", "png", "jpg", "jpeg", "webp", "gif", "mp3", "m4a", "wav", "flac", "aac"] },
                     ],
                   });
                   if (typeof picked === "string") {
                     const isVideo = /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(picked);
+                    const isAudio = /\.(mp3|m4a|wav|flac|aac)$/i.test(picked);
                     patchCfg({
                       path: picked,
                       file: undefined,
-                      fileType: isVideo ? "video" : "image",
-                      playing: isVideo ? cfg.playing : false,
+                      fileType: isVideo ? "video" : isAudio ? "audio" : "image",
+                      playing: isVideo || isAudio ? cfg.playing : false,
                     });
                   }
                 }}

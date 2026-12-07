@@ -40,7 +40,7 @@ function PresentationViewInner({
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    if (!videoRef.current || state.media.fileType !== "video") return;
+    if (!videoRef.current || state.media.fileType === "image") return;
     const video = videoRef.current;
     if (state.media.playing) {
       if (video.paused) video.play().catch(() => {});
@@ -50,7 +50,7 @@ function PresentationViewInner({
   }, [state.media.playing, state.media.fileType]);
 
   useEffect(() => {
-    if (!videoRef.current || state.media.fileType !== "video") return;
+    if (!videoRef.current || state.media.fileType === "image") return;
     const video = videoRef.current;
     if (video.currentTime !== state.media.startTime) {
       video.currentTime = state.media.startTime;
@@ -58,7 +58,7 @@ function PresentationViewInner({
   }, [state.media.startTime, state.media.fileType]);
 
   useEffect(() => {
-    if (!videoRef.current || state.media.fileType !== "video") return;
+    if (!videoRef.current || state.media.fileType === "image") return;
     videoRef.current.volume = state.media.volume;
     videoRef.current.muted = muteMedia || state.media.muted;
   }, [state.media.volume, state.media.muted, state.media.fileType, muteMedia]);
@@ -154,7 +154,30 @@ function PresentationViewInner({
             ...getFeatherMaskStyle(state.media.feather),
           }}
         >
-          {state.media.fileType === "video" ? (
+          {state.media.fileType === "audio" ? (
+            <video
+              key={mediaSource(state.media)}
+              ref={videoRef}
+              src={mediaSource(state.media)}
+              autoPlay={state.media.autoplay && (muteMedia || state.media.muted)}
+              loop={state.media.loop}
+              muted={muteMedia || state.media.muted}
+              playsInline
+              onLoadedMetadata={() => {
+                if (videoRef.current) {
+                  videoRef.current.volume = state.media.volume;
+                  videoRef.current.muted = muteMedia || state.media.muted;
+                  videoRef.current.currentTime = state.media.startTime;
+                  if (state.media.playing) {
+                    videoRef.current.play().catch(() => {});
+                  } else {
+                    videoRef.current.pause();
+                  }
+                }
+              }}
+              className="h-full w-full opacity-0"
+            />
+          ) : state.media.fileType === "video" ? (
             <video
               key={mediaSource(state.media)}
               ref={videoRef}

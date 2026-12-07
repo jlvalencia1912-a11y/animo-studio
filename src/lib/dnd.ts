@@ -17,7 +17,7 @@ import {
   addFilesAsTracks,
   type ScannedFile,
 } from "./library";
-import { isImagePath, isMediaPath, isVideoPath } from "../types";
+import { isAudioPath, isImagePath, isMediaPath, isVideoPath } from "../types";
 import { useEngineStore } from "../engine/store";
 
 /** Resolve "view" to the concrete section/playlist currently on screen. */
@@ -162,7 +162,7 @@ export async function importPathsToWorkspace(
   const engine = useEngineStore.getState();
   const presId = engine.activePresentationId;
   if (!presId) return;
-  const placeable = files.filter((f) => isVideoPath(f.path) || isImagePath(f.path));
+  const placeable = files.filter((f) => isVideoPath(f.path) || isImagePath(f.path) || isAudioPath(f.path));
   if (!placeable.length) return;
 
   if (hit !== "workspace") {
@@ -177,10 +177,10 @@ export async function importPathsToWorkspace(
           ...draft.media,
           path: f.path,
           file: undefined,
-          fileType: video ? ("video" as const) : ("image" as const),
+          fileType: video ? ("video" as const) : isAudioPath(f.path) ? ("audio" as const) : ("image" as const),
           enabled: true,
           visible: true,
-          autoplay: video,
+          autoplay: video || isAudioPath(f.path),
         },
       }));
     }
@@ -193,7 +193,7 @@ export async function importPathsToWorkspace(
         .addSlideFromMedia(
           presId,
           f.path,
-          isVideoPath(f.path) ? "video" : "image",
+          isVideoPath(f.path) ? "video" : isAudioPath(f.path) ? "audio" : "image",
           f.title || f.fileName,
           afterId,
         );
