@@ -78,9 +78,10 @@ interface AppState {
   recording: { startedAt: number; mime: string } | null;
 
   // UI
-  /** Which half of the merged app is on screen: media player or presentation timer. */
-  appMode: "player" | "timer";
-  setAppMode: (mode: "player" | "timer") => void;
+  /** Active module in the unified shell. "present" is the default landing;
+   *  more modules (bible/songs/themes/stage) arrive in later milestones. */
+  module: "present" | "media" | "timer";
+  setModule: (m: "present" | "media" | "timer") => void;
   view: ViewMode;
   search: string;
   sortBy: "title" | "artist" | "album" | "addedAt" | "trackNumber";
@@ -248,8 +249,8 @@ export const useAppStore = create<AppState>()(
       selectedBannerIds: [],
       recording: null,
 
-      appMode: "player",
-      setAppMode: (mode) => set({ appMode: mode }),
+      module: "present",
+      setModule: (m) => set({ module: m }),
       view: { kind: "all" },
       search: "",
       sortBy: "title",

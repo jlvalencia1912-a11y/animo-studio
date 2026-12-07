@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertTriangle, X, PictureInPicture2, Music, Timer } from "lucide-react";
+import { AlertTriangle, X, PictureInPicture2 } from "lucide-react";
 import { Logo } from "./components/Logo";
 import { Sidebar } from "./components/Sidebar";
 import { PlayerBar } from "./components/PlayerBar";
@@ -22,6 +22,8 @@ import { startVideoBridge } from "./lib/videoWindow";
 import { startBannerBridge } from "./lib/bannerWindow";
 import { openMiniPlayer } from "./lib/window";
 import TimerApp from "./timer/TimerApp";
+import { ModuleRail } from "./components/ModuleRail";
+import { PresentHome } from "./modules/PresentHome";
 
 interface ScanProgressPayload {
   scanned: number;
@@ -63,8 +65,7 @@ export function App() {
     setPlaybackError,
     settings,
     trackDrag,
-    appMode,
-    setAppMode,
+    module,
   } = useAppStore();
 
   // Main window owns the audio engine; it bridges state/commands to the mini
@@ -159,7 +160,7 @@ export function App() {
         return;
       }
       const s = useAppStore.getState();
-      if (s.appMode === "timer") return;
+      if (s.module !== "media") return;
       switch (e.code) {
         case "Space":
           e.preventDefault();
@@ -216,26 +217,6 @@ export function App() {
         className="glass flex h-14 shrink-0 items-center justify-between border-b border-border px-4"
       >
         <Logo />
-        <div className="flex items-center rounded-lg border border-border bg-surface p-0.5" role="tablist" aria-label="App mode">
-          <button
-            role="tab"
-            aria-selected={appMode === "player"}
-            onClick={() => setAppMode("player")}
-            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${appMode === "player" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            <Music className="h-3.5 w-3.5" />
-            Player
-          </button>
-          <button
-            role="tab"
-            aria-selected={appMode === "timer"}
-            onClick={() => setAppMode("timer")}
-            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${appMode === "timer" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            <Timer className="h-3.5 w-3.5" />
-            Timer
-          </button>
-        </div>
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <RecordingBadge />
           {scanning && scanProgress && (
@@ -275,23 +256,26 @@ export function App() {
         </div>
       )}
 
-      {appMode === "timer" ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <TimerApp />
-        </div>
-      ) : (
-        <>
-          <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1">
+        <ModuleRail />
+        {module === "timer" ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <TimerApp />
+          </div>
+        ) : module === "present" ? (
+          <PresentHome />
+        ) : (
+          <>
             <Sidebar />
             <main data-drop-view className="relative flex min-w-0 flex-1 flex-col">
               <TrackList />
               <VideoOverlay />
             </main>
-          </div>
+          </>
+        )}
+      </div>
 
-          <PlayerBar />
-        </>
-      )}
+      {module === "media" && <PlayerBar />}
 
       {/* Track-drag ghost pill */}
       {trackDrag && (

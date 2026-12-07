@@ -1,0 +1,81 @@
+// Central presentation-engine model for Animo Studio.
+// A Slide reuses the entire AnimoTimer canvas scene shape (timer/message/title/
+// background/media/clock/bible/song/objects) so every existing renderer and
+// overlay component works on slides unchanged.
+import type {
+  TimerConfig,
+  MessageConfig,
+  TitleConfig,
+  BackgroundConfig,
+  MediaConfig,
+  ClockConfig,
+  BibleConfig,
+  SongConfig,
+  CanvasObject,
+} from "../timer/types";
+
+export type SlideKind =
+  | "custom"
+  | "text"
+  | "image"
+  | "video"
+  | "audio"
+  | "bible"
+  | "song"
+  | "timer"
+  | "announcement";
+
+export type SlideTransition = "cut" | "fade" | "slide-left" | "slide-up";
+
+/** A single scene in a presentation sequence. The scene fields mirror the
+ *  timer Preset canvas exactly — this is deliberate, so a timer preset
+ *  migrates losslessly into a one-slide presentation. */
+export interface Slide {
+  id: string;
+  kind: SlideKind;
+  /** Optional display label in the slide strip (defaults to kind label). */
+  name?: string;
+  timer: TimerConfig;
+  message: MessageConfig;
+  title: TitleConfig;
+  background: BackgroundConfig;
+  media: MediaConfig;
+  clock: ClockConfig;
+  bible: BibleConfig;
+  song: SongConfig;
+  objects: CanvasObject[];
+  /** Speaker notes shown on the stage display. */
+  notes?: string;
+  /** Auto-advance after N seconds; undefined = manual advance. */
+  duration?: number;
+  transition?: SlideTransition;
+}
+
+export interface Presentation {
+  id: string;
+  name: string;
+  slides: Slide[];
+  favorite: boolean;
+  createdAt: number;
+  updatedAt: number;
+  themeId?: string;
+}
+
+/** A service/event plan mixing presentations and loose media — comes in a
+ *  later milestone; type defined now so the model is stable. */
+export interface ServicePlaylist {
+  id: string;
+  name: string;
+  items: ServiceItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type ServiceItem =
+  | { type: "presentation"; presentationId: string }
+  | { type: "media"; trackId: string }
+  | { type: "timer"; durationSeconds: number; label?: string };
+
+export function uid(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
