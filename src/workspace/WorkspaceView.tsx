@@ -6,6 +6,7 @@ import { SlideCanvas } from "./SlideCanvas";
 import { Inspector } from "./Inspector";
 import { SlideStrip } from "./SlideStrip";
 import { useLiveBroadcast } from "./useLiveBroadcast";
+import { applyBiblePatch } from "../engine/bibleScene";
 import { MediaDrawer } from "./MediaDrawer";
 
 /** The Milestone B workspace: toolbar on top, canvas + inspector in the
@@ -52,6 +53,8 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
           st.mutateSlide(presentation.id, sl.id, (cur) => ({
             objects: cur.objects.filter((o) => o.id !== id),
           }));
+        } else if (el === "bible") {
+          st.mutateSlide(presentation.id, sl.id, (cur) => applyBiblePatch(cur, { visible: false }));
         } else {
           st.mutateSlide(presentation.id, sl.id, (cur) => {
             const cfg = (cur as unknown as Record<string, unknown>)[el] as

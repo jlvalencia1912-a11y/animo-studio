@@ -15,6 +15,7 @@ import {
   fetchBiblePassage,
 } from "../timer/utils/bible";
 import { getBibleApiKey } from "../timer/utils/keyring";
+import { applyBiblePatch, navigateBiblePatch, extendBiblePatch } from "../engine/bibleScene";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -316,9 +317,13 @@ export function Inspector({
               <Check
                 value={c.visible !== false && (k !== "clock" || c.enabled !== false)}
                 onChange={(v) =>
-                  mutateSlide(presentationId, slide.id, (sl) => ({
-                    [k]: { ...(sl as never as Record<string, object>)[k], visible: v, ...(k === "clock" || k === "bible" ? { enabled: v } : {}) },
-                  }) as Partial<Slide>)
+                  mutateSlide(presentationId, slide.id, (sl) =>
+                    k === "bible"
+                      ? applyBiblePatch(sl, { visible: v, enabled: v })
+                      : (({
+                          [k]: { ...(sl as never as Record<string, object>)[k], visible: v, ...(k === "clock" ? { enabled: v } : {}) },
+                        }) as Partial<Slide>),
+                  )
                 }
               />
             </Row>
@@ -401,11 +406,19 @@ export function Inspector({
   const cfg = slide[key as "timer" | "message" | "title" | "clock" | "media" | "song"] as any;
   if (!cfg) return null;
   const patchCfg = (partial: Record<string, unknown>) =>
-    patch(key, (sl) => ({ [key]: { ...(sl as any)[key], ...partial } } as Partial<Slide>));
+    patch(key, (sl) =>
+      key === "bible"
+        ? applyBiblePatch(sl, partial)
+        : ({ [key]: { ...(sl as any)[key], ...partial } } as Partial<Slide>),
+    );
   const patchStyle = (partial: Record<string, unknown>) =>
-    patch(key, (sl) => ({
-      [key]: { ...(sl as any)[key], style: { ...(sl as any)[key].style, ...partial } },
-    } as Partial<Slide>));
+    patch(key, (sl) =>
+      key === "bible"
+        ? applyBiblePatch(sl, { style: { ...sl.bible.style, ...partial } })
+        : ({
+            [key]: { ...(sl as any)[key], style: { ...(sl as any)[key].style, ...partial } },
+          } as Partial<Slide>),
+    );
 
   const label = key.charAt(0).toUpperCase() + key.slice(1);
   return (
@@ -484,7 +497,7 @@ export function Inspector({
         </Row>
       )}
       {key === "bible" && (
-        <BibleElementEditor key={slide.id} cfg={cfg as BibleConfig} patchCfg={patchCfg} patchStyle={patchStyle} />
+        <BibleElementEditor key={slide.id} cfg={cfg as BibleConfig} patchCfg={patchCfg} patchStyle={patchStyle} slide={slide} mutate={(fn) => patch("bible", fn)} />
       )}
       {key === "timer" && (
         <>
@@ -558,10 +571,14 @@ function BibleElementEditor({
   cfg,
   patchCfg,
   patchStyle,
+  slide,
+  mutate,
 }: {
   cfg: BibleConfig;
   patchCfg: (partial: Record<string, unknown>) => void;
   patchStyle: (partial: Record<string, unknown>) => void;
+  slide: Slide;
+  mutate: (fn: (sl: Slide) => Partial<Slide>) => void;
 }) {
   const bibleSettings = useTimerStore((s) => s.settings.bible);
   const parsed = parseReference(cfg.reference);
@@ -573,6 +590,25 @@ function BibleElementEditor({
 
   const patchRefStyle = (partial: Record<string, unknown>) =>
     patchCfg({ referenceStyle: { ...cfg.referenceStyle, ...partial } });
+
+  const [navigating, setNavigating] = useState(false);
+  const navigateVerse = async (direction: "next" | "prev") => {
+    // Fast path: the verse is already in the loaded passage.
+    const local = navigateBiblePatch(slide, direction);
+    if (local) {
+      mutate((sl) => applyBiblePatch(sl, local));
+      return;
+    }
+    // Edge of the passage: extend into the chapter (chapter cache makes this
+    // instant after the first fetch).
+    setNavigating(true);
+    const apiKey = await getBibleApiKey().catch(() => null);
+    const patch = await extendBiblePatch(slide, direction, bibleSettings, apiKey || undefined);
+    setNavigating(false);
+    if (patch) {
+      mutate((sl) => applyBiblePatch(sl, patch));
+    }
+  };
 
   const inputCls =
     "w-full min-w-0 rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent";
@@ -669,10 +705,31 @@ function BibleElementEditor({
       </button>
       {error && <p className="text-[11px] text-danger">{error}</p>}
       {cfg.verses.length > 0 && (
-        <p className="text-[11px] text-muted-foreground">
-          {cfg.verses.length} verse{cfg.verses.length === 1 ? "" : "s"} loaded — use the Bible
-          module or Timer panel for multi-verse sequencing.
-        </p>
+        <>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigateVerse("prev")}
+              disabled={navigating}
+              className="flex-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-foreground transition hover:bg-surface-hover disabled:opacity-50"
+            >
+              ← Previous
+            </button>
+            <span className="min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground">
+              verse {cfg.verses[cfg.currentVerseIndex]?.number ?? "—"}
+            </span>
+            <button
+              onClick={() => navigateVerse("next")}
+              disabled={navigating}
+              className="flex-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-foreground transition hover:bg-surface-hover disabled:opacity-50"
+            >
+              Next →
+            </button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            {cfg.verses.length} verse{cfg.verses.length === 1 ? "" : "s"} loaded — stepping past the
+            edge extends into the chapter.
+          </p>
+        </>
       )}
 
       <h3 className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">

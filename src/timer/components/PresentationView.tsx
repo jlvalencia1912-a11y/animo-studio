@@ -10,6 +10,7 @@ import { ClockOverlay } from "./Canvas/ClockOverlay";
 import { ObjectOverlay } from "./Canvas/ObjectOverlay";
 import { SongOverlay } from "./Canvas/SongOverlay";
 import { BibleOverlay } from "./Canvas/BibleOverlay";
+import { BIBLE_VERSE_OBJECT_ID } from "../types";
 
 interface PresentationViewProps {
   state: PresentationState;
@@ -252,7 +253,12 @@ function PresentationViewInner({
           />
         </div>
       )}
-      {state.bible.enabled && state.bible.visible && (
+      {/* The overlay is the FALLBACK renderer: when the slide carries synced
+          bible objects (scene copies from the timer), those objects are the
+          visual truth and the overlay must not double-render the passage. */}
+      {state.bible.enabled &&
+        state.bible.visible &&
+        !state.objects.some((o) => o.id === BIBLE_VERSE_OBJECT_ID) && (
         <div
           className="absolute"
           style={{

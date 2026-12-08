@@ -24,7 +24,7 @@ import { ShadowControls } from "../common/ShadowControls";
 import type { BibleConfig } from "../../types";
 import { useEngineStore } from "../../../engine/store";
 import { useAppStore as usePlayerStore } from "../../../store";
-import { bibleSlidesForPassage } from "../../../engine/content";
+import { bibleSlidesFromPreset } from "../../../engine/content";
 
 const alignOptions = [
   { value: "left", label: "Left" },
@@ -322,16 +322,11 @@ export function BiblePanel() {
             size="sm"
             onClick={() => {
               const target = sendTarget || activePresentationId;
-              if (!target) return;
-              const slides = bibleSlidesForPassage(
-                {
-                  reference: bible.draft.reference,
-                  translation: bible.draft.translation,
-                  verses: bible.draft.verses,
-                },
-                sendPerSlide,
-                bible.draft,
-              );
+              if (!target || !preset) return;
+              // Full scene fidelity: clone the preset exactly as configured
+              // in the timer — background, objects, fonts, positions — with
+              // the panel's current draft bible content.
+              const slides = bibleSlidesFromPreset({ ...preset, bible: bible.draft }, sendPerSlide);
               insertSlides(target, slides);
               setActivePresentation(target);
               setModule("present");

@@ -194,6 +194,21 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
   layer-4 logo) run through esbuild+node against the real components. Next: user test of
   the full flow, then Milestone G (stage display).
 
+- 2026-12-07 — **Scripture fidelity follow-up**. Users style scripture in the timer with
+  the OBJECT-based model (verse text + reference line are independent draggable text
+  objects synced from the bible config) — so generation now clones the timer preset's
+  ENTIRE scene per verse group (background, objects, fonts, positions — "exactly as made
+  in the timer"), re-syncing each slide's objects to its own verse group. The engine
+  replicates the timer's object sync (`engine/bibleScene.ts`): every workspace bible edit
+  (passage load, fonts, visibility, Delete-key hide, Elements toggles) routes through
+  `applyBiblePatch` so config and visible objects never diverge. Scripture inspector gains
+  Previous/Next verse navigation with chapter-edge extension (chapter cache makes it
+  instant). `BibleOverlay` in PresentationView is now only a FALLBACK for slides without
+  synced objects — copied scenes render through their objects, no double text. Clock
+  elements gain a show-seconds toggle. Known small gap: slides loaded BEFORE this build
+  need one "Reload passage" press to heal their object text. Verified: tsc, build, and
+  generator/sync unit tests (13 pass).
+
 - 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
   workspace slide types: the slide strip timer menu creates countdown, count-up, and
   break-timer slides (break slides include a live `Back at {return}` message), and the

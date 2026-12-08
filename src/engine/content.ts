@@ -6,7 +6,9 @@ import {
   DEFAULT_PRESET,
   type BibleVerse,
   type BibleConfig,
+  type Preset,
 } from "../timer/types";
+import { syncObjectsForBible } from "./bibleScene";
 import { parseReference } from "../timer/bible/reference";
 import { uid, type Slide, type Song, type SongSection } from "./types";
 import { presetToSlide } from "./migrate";
@@ -88,6 +90,40 @@ export function bibleSlidesForPassage(
           }),
     };
     return slide;
+  });
+}
+
+/** Full-fidelity generation: clone the timer preset's ENTIRE scene
+ *  (background, objects, fonts, positions — "exactly as made in the timer")
+ *  per verse group, overriding only the bible content. The synced verse and
+ *  reference objects are re-synced per slide so each shows its own verses. */
+export function bibleSlidesFromPreset(preset: Preset, versesPerSlide = 1): Slide[] {
+  const per = Math.max(1, Math.min(5, versesPerSlide));
+  const all = preset.bible.verses;
+  const groups: BibleVerse[][] = [];
+  for (let i = 0; i < all.length; i += per) {
+    groups.push(all.slice(i, i + per));
+  }
+  return groups.map((group) => {
+    const reference = verseGroupReference(preset.bible.reference, group);
+    const base = presetToSlide(preset);
+    base.id = uid();
+    base.kind = "bible";
+    base.name = reference;
+    base.bible = {
+      ...base.bible,
+      reference,
+      verses: group,
+      currentVerseIndex: 0,
+      versesPerSlide: per,
+      enabled: true,
+      visible: true,
+    };
+    // Re-sync the verse/reference objects to this slide's verse group. An
+    // empty "changed" patch syncs text+visibility only — positions, sizes,
+    // and any user customization carry over untouched.
+    base.objects = syncObjectsForBible(base.objects, base.bible, {});
+    return base;
   });
 }
 
