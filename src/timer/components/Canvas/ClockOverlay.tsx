@@ -23,12 +23,14 @@ function ClockOverlayInner({
   if (!config.visible || !config.enabled) return null;
 
   const time = new Date(now);
-  const timeString = time.toLocaleTimeString(undefined, {
+  // formatToParts lets us render the AM/PM marker at half size — the digits
+  // carry the information, the meridiem is a footnote.
+  const parts = new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
     minute: "2-digit",
     second: config.showSeconds ? "2-digit" : undefined,
     hour12: config.format === "12h",
-  });
+  }).formatToParts(time);
 
   const style: React.CSSProperties = {
     width: "100%",
@@ -50,7 +52,19 @@ function ClockOverlayInner({
     outline: preview ? "1px dashed rgba(250,204,21,0.5)" : undefined,
   };
 
-  return <div style={style}>{timeString}</div>;
+  return (
+    <div style={style}>
+      {parts.map((part, i) =>
+        part.type === "dayPeriod" ? (
+          <span key={i} style={{ fontSize: "0.5em" }}>
+            {part.value}
+          </span>
+        ) : (
+          part.value
+        ),
+      )}
+    </div>
+  );
 }
 
 export const ClockOverlay = memo(ClockOverlayInner);
