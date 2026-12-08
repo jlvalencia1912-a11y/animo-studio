@@ -4,7 +4,17 @@ import type { Slide } from "../engine/types";
 import type { SceneElementKey } from "./sceneUtils";
 import type { TextBoxConfig, TimerMode } from "../timer/types";
 import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
-import type { BackgroundConfig } from "../timer/types";
+import type { BackgroundConfig, BibleConfig } from "../timer/types";
+import { useState } from "react";
+import { useAppStore as useTimerStore } from "../timer/store";
+import { FONT_OPTIONS } from "../timer/utils/fonts";
+import {
+  BIBLE_BOOKS,
+  parseReference,
+  buildReference,
+  fetchBiblePassage,
+} from "../timer/utils/bible";
+import { getBibleApiKey } from "../timer/utils/keyring";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -410,12 +420,12 @@ export function Inspector({
       {"visible" in cfg && (
         <Row label="Visible"><Check value={cfg.visible} onChange={(v) => patchCfg({ visible: v })} /></Row>
       )}
-      {cfg.style?.fontSize != null && (
+      {key !== "bible" && cfg.style?.fontSize != null && (
         <Row label="Font size">
           <Num value={cfg.style.fontSize} min={4} max={400} step={1} onChange={(v) => patchStyle({ fontSize: v })} />
         </Row>
       )}
-      {cfg.style?.color != null && (
+      {key !== "bible" && cfg.style?.color != null && (
         <Row label="Color"><Color value={cfg.style.color} onChange={(v) => patchStyle({ color: v })} /></Row>
       )}
       {cfg.style?.opacity != null && (
@@ -467,6 +477,14 @@ export function Inspector({
           <Row label="Loop"><Check value={cfg.loop} onChange={(v) => patchCfg({ loop: v })} /></Row>
           <Row label="Opacity"><Slider value={cfg.opacity} onChange={(v) => patchCfg({ opacity: v })} /></Row>
         </>
+      )}
+      {key === "clock" && (
+        <Row label="Seconds">
+          <Check value={!!cfg.showSeconds} onChange={(v) => patchCfg({ showSeconds: v })} />
+        </Row>
+      )}
+      {key === "bible" && (
+        <BibleElementEditor key={slide.id} cfg={cfg as BibleConfig} patchCfg={patchCfg} patchStyle={patchStyle} />
       )}
       {key === "timer" && (
         <>
@@ -530,5 +548,184 @@ export function Inspector({
         </Row>
       )}
     </div>
+  );
+}
+
+/** Scripture element editor: passage loading (book/chapter/verses + translation)
+ *  plus INDEPENDENT font controls for the verse text and the reference line —
+ *  they resize separately, per operator request. */
+function BibleElementEditor({
+  cfg,
+  patchCfg,
+  patchStyle,
+}: {
+  cfg: BibleConfig;
+  patchCfg: (partial: Record<string, unknown>) => void;
+  patchStyle: (partial: Record<string, unknown>) => void;
+}) {
+  const bibleSettings = useTimerStore((s) => s.settings.bible);
+  const parsed = parseReference(cfg.reference);
+  const [book, setBook] = useState(parsed?.book ?? "John");
+  const [chapter, setChapter] = useState(String(parsed?.chapter ?? 3));
+  const [versesInput, setVersesInput] = useState(parsed?.verses ?? "16");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const patchRefStyle = (partial: Record<string, unknown>) =>
+    patchCfg({ referenceStyle: { ...cfg.referenceStyle, ...partial } });
+
+  const inputCls =
+    "w-full min-w-0 rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent";
+
+  const load = async () => {
+    setError(null);
+    const ch = parseInt(chapter, 10);
+    if (!book || isNaN(ch)) {
+      setError("Pick a book and chapter.");
+      return;
+    }
+    const reference = buildReference({ book, chapter: ch, verses: versesInput.trim() });
+    if (!parseReference(reference)) {
+      setError("Invalid reference.");
+      return;
+    }
+    setLoading(true);
+    const apiKey = await getBibleApiKey().catch(() => null);
+    const result = await fetchBiblePassage(reference, cfg.translation, bibleSettings, apiKey || undefined);
+    setLoading(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    if (!result.verses.length) {
+      setError("No verses found.");
+      return;
+    }
+    patchCfg({
+      reference: result.reference,
+      verses: result.verses,
+      text: result.text,
+      currentVerseIndex: 0,
+      enabled: true,
+      visible: true,
+    });
+  };
+
+  return (
+    <>
+      <h3 className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Passage
+      </h3>
+      <Row label="Book">
+        <select value={book} onChange={(e) => setBook(e.target.value)} className={inputCls}>
+          {BIBLE_BOOKS.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Chap/verses">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          <input
+            type="number"
+            min={1}
+            value={chapter}
+            onChange={(e) => setChapter(e.target.value)}
+            className={inputCls}
+            title="Chapter"
+          />
+          <input
+            value={versesInput}
+            onChange={(e) => setVersesInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") load();
+            }}
+            placeholder="16 or 16-21"
+            className={inputCls}
+            title="Verses"
+          />
+        </div>
+      </Row>
+      <Row label="Translation">
+        <select
+          value={cfg.translation}
+          onChange={(e) => patchCfg({ translation: e.target.value })}
+          className={inputCls}
+        >
+          {bibleSettings.translations.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name || t.abbreviation || t.id}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <button
+        onClick={load}
+        disabled={loading}
+        className="rounded-lg bg-accent px-2 py-1.5 text-xs font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-50"
+      >
+        {loading ? "Loading…" : cfg.verses.length ? "Reload passage" : "Load passage"}
+      </button>
+      {error && <p className="text-[11px] text-danger">{error}</p>}
+      {cfg.verses.length > 0 && (
+        <p className="text-[11px] text-muted-foreground">
+          {cfg.verses.length} verse{cfg.verses.length === 1 ? "" : "s"} loaded — use the Bible
+          module or Timer panel for multi-verse sequencing.
+        </p>
+      )}
+
+      <h3 className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Verse text
+      </h3>
+      <Row label="Font">
+        <select
+          value={cfg.style.fontFamily}
+          onChange={(e) => patchStyle({ fontFamily: e.target.value })}
+          className={inputCls}
+        >
+          {FONT_OPTIONS.map((f) => (
+            <option key={f.label} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Size">
+        <Num value={cfg.style.fontSize} min={4} max={300} step={1} onChange={(v) => patchStyle({ fontSize: v })} />
+      </Row>
+      <Row label="Color">
+        <Color value={cfg.style.color} onChange={(v) => patchStyle({ color: v })} />
+      </Row>
+
+      <h3 className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Reference line
+      </h3>
+      <Row label="Font">
+        <select
+          value={cfg.referenceStyle.fontFamily}
+          onChange={(e) => patchRefStyle({ fontFamily: e.target.value })}
+          className={inputCls}
+        >
+          {FONT_OPTIONS.map((f) => (
+            <option key={f.label} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Size">
+        <Num
+          value={cfg.referenceStyle.fontSize}
+          min={4}
+          max={300}
+          step={1}
+          onChange={(v) => patchRefStyle({ fontSize: v })}
+        />
+      </Row>
+      <Row label="Color">
+        <Color value={cfg.referenceStyle.color} onChange={(v) => patchRefStyle({ color: v })} />
+      </Row>
+    </>
   );
 }

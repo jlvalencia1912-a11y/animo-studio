@@ -22,6 +22,9 @@ import { Slider } from "../common/Slider";
 import { Button } from "../common/Button";
 import { ShadowControls } from "../common/ShadowControls";
 import type { BibleConfig } from "../../types";
+import { useEngineStore } from "../../../engine/store";
+import { useAppStore as usePlayerStore } from "../../../store";
+import { bibleSlidesForPassage } from "../../../engine/content";
 
 const alignOptions = [
   { value: "left", label: "Left" },
@@ -49,6 +52,16 @@ export function BiblePanel() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Send-to-Present integration (Milestone F): push the loaded passage into
+  // a presentation deck as one slide per verse/group.
+  const enginePresentations = useEngineStore((s) => s.presentations);
+  const insertSlides = useEngineStore((s) => s.insertSlides);
+  const setActivePresentation = useEngineStore((s) => s.setActivePresentation);
+  const activePresentationId = useEngineStore((s) => s.activePresentationId);
+  const setModule = usePlayerStore((s) => s.setModule);
+  const [sendTarget, setSendTarget] = useState<string>("");
+  const [sendPerSlide, setSendPerSlide] = useState(1);
 
   const [builder, setBuilder] = useState<ReferenceParts>(() =>
     parseReference(bible.draft.reference) || defaultBuilder,
@@ -282,6 +295,51 @@ export function BiblePanel() {
           <div className="text-xs text-muted-foreground">
             Showing {slideVerses.length} of {bible.draft.verses.length} verses
           </div>
+        </div>
+      )}
+
+      {hasVerses && (
+        <div className="rounded-xl bg-surface-elevated border border-border p-4 flex flex-col gap-4">
+          <h3 className="text-sm font-semibold text-foreground">Send to Present</h3>
+          <p className="text-xs text-muted-foreground">
+            Generate slides into a presentation deck — one per verse, with the
+            appearance configured here. Live prev/next becomes scripture navigation.
+          </p>
+          <Select
+            label="Presentation"
+            value={sendTarget || activePresentationId || ""}
+            onChange={(e) => setSendTarget(e.target.value)}
+            options={enginePresentations.map((p) => ({ value: p.id, label: p.name }))}
+          />
+          <Select
+            label="Verses per slide"
+            value={String(sendPerSlide)}
+            onChange={(e) => setSendPerSlide(parseInt(e.target.value, 10))}
+            options={[1, 2, 3].map((n) => ({ value: String(n), label: `${n} per slide` }))}
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              const target = sendTarget || activePresentationId;
+              if (!target) return;
+              const slides = bibleSlidesForPassage(
+                {
+                  reference: bible.draft.reference,
+                  translation: bible.draft.translation,
+                  verses: bible.draft.verses,
+                },
+                sendPerSlide,
+                bible.draft,
+              );
+              insertSlides(target, slides);
+              setActivePresentation(target);
+              setModule("present");
+            }}
+            disabled={!(sendTarget || activePresentationId) || !enginePresentations.length}
+          >
+            Add {Math.max(1, Math.ceil(bible.draft.verses.length / sendPerSlide))} slides to deck
+          </Button>
         </div>
       )}
 

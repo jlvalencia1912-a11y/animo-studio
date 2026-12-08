@@ -5,6 +5,7 @@
 import {
   DEFAULT_PRESET,
   type BibleVerse,
+  type BibleConfig,
 } from "../timer/types";
 import { parseReference } from "../timer/bible/reference";
 import { uid, type Slide, type Song, type SongSection } from "./types";
@@ -44,6 +45,9 @@ function verseGroupReference(passageReference: string, group: BibleVerse[]): str
 export function bibleSlidesForPassage(
   passage: { reference: string; translation: string; verses: BibleVerse[] },
   versesPerSlide = 1,
+  /** Carry over appearance (fonts, colors, box, position) from a configured
+   *  bible element — e.g. the timer preset the user just styled. */
+  template?: Partial<BibleConfig>,
 ): Slide[] {
   const per = Math.max(1, Math.min(5, versesPerSlide));
   const groups: BibleVerse[][] = [];
@@ -55,6 +59,18 @@ export function bibleSlidesForPassage(
     const slide = cleanSlide("bible", reference);
     slide.bible = {
       ...slide.bible,
+      ...(template
+        ? {
+            style: template.style ? JSON.parse(JSON.stringify(template.style)) : slide.bible.style,
+            referenceStyle: template.referenceStyle
+              ? JSON.parse(JSON.stringify(template.referenceStyle))
+              : slide.bible.referenceStyle,
+            showBackground: template.showBackground ?? slide.bible.showBackground,
+            showReference: template.showReference ?? slide.bible.showReference,
+            position: template.position ?? slide.bible.position,
+            size: template.size ?? slide.bible.size,
+          }
+        : {}),
       reference,
       text: group.map((v) => `${v.number}. ${v.text}`).join("\n"),
       verses: group,
@@ -63,9 +79,13 @@ export function bibleSlidesForPassage(
       translation: passage.translation,
       enabled: true,
       visible: true,
-      showReference: true,
-      position: { x: 0.5, y: 0.5 },
-      size: { width: 0.8, height: 0.55 },
+      ...(template
+        ? {}
+        : {
+            showReference: true,
+            position: { x: 0.5, y: 0.5 },
+            size: { width: 0.8, height: 0.55 },
+          }),
     };
     return slide;
   });
