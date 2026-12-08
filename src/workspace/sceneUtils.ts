@@ -160,3 +160,35 @@ export function elementFontSize(slide: Slide, key: SceneElementKey): number | nu
   const cfg = slide[key as "timer"] as unknown as { style?: { fontSize?: number } };
   return cfg?.style?.fontSize ?? null;
 }
+
+/** Read the text of a text-bearing element (title/message/text box object),
+ *  or null when the element carries no editable text. */
+export function elementText(slide: Slide, key: SceneElementKey): string | null {
+  if (key.startsWith("object:")) {
+    const o = slide.objects.find((x) => x.id === key.slice(7));
+    if (o && !("value" in o) && !("file" in o) && "text" in o) {
+      return (o as { text: string }).text;
+    }
+    return null;
+  }
+  if (key === "title" || key === "message") {
+    return (slide[key] as unknown as { text?: string }).text ?? "";
+  }
+  return null;
+}
+
+/** Build a slide patch replacing the text of a text-bearing element. */
+export function textPatch(slide: Slide, key: SceneElementKey, text: string): Partial<Slide> {
+  if (key.startsWith("object:")) {
+    const id = key.slice(7);
+    return {
+      objects: slide.objects.map((o) =>
+        o.id === id && "text" in o ? ({ ...o, text } as typeof o) : o,
+      ),
+    };
+  }
+  if (key === "title" || key === "message") {
+    return { [key]: { ...slide[key], text } } as Partial<Slide>;
+  }
+  return {};
+}

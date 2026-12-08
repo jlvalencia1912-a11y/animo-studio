@@ -8,6 +8,8 @@ import {
   boxPatch,
   fontScalePatch,
   elementFontSize,
+  elementText,
+  textPatch,
   type SceneElementKey,
 } from "./sceneUtils";
 
@@ -34,6 +36,10 @@ export function SlideCanvas({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState({ width: 960, height: 540, x: 0, y: 0 });
   const [drag, setDrag] = useState<DragState | null>(null);
+  // Inline text editing: which element is being edited + the draft text.
+  // The draft is local while typing and committed once on blur/confirm so
+  // each editing session is a single undo step.
+  const [editing, setEditing] = useState<{ key: SceneElementKey; value: string } | null>(null);
 
   const selectedElement = useEngineStore((s) => s.selectedElement);
   const selectElement = useEngineStore((s) => s.selectElement);
@@ -138,6 +144,17 @@ export function SlideCanvas({
     };
   }, [drag, stage.width, stage.height, applyBox, snapshot]);
 
+  // Switching slides abandons any in-progress edit without committing.
+  useEffect(() => setEditing(null), [slide.id]);
+
+  const commitEdit = useCallback(() => {
+    if (!editing) return;
+    if (elementText(slide, editing.key) !== editing.value) {
+      mutateSlide(presentationId, slide.id, (sl) => textPatch(sl, editing.key, editing.value));
+    }
+    setEditing(null);
+  }, [editing, mutateSlide, presentationId, slide]);
+
   const boxes = sceneElements(slide);
   const state = slideToPresentationState(slide);
 
@@ -193,6 +210,15 @@ export function SlideCanvas({
                   startFontSize: elementFontSize(slide, b.key),
                 });
               }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                const text = elementText(slide, b.key);
+                if (text != null) {
+                  selectElement(b.key);
+                  setDrag(null);
+                  setEditing({ key: b.key, value: text });
+                }
+              }}
             >
               {selected && (
                 <>
@@ -218,6 +244,43 @@ export function SlideCanvas({
             </div>
           );
         })}
+
+        {/* inline text editor (double-click a text element) */}
+        {editing && (() => {
+          const box = boxes.find((x) => x.key === editing.key);
+          if (!box) return null;
+          const baseFont = elementFontSize(slide, editing.key) ?? 100;
+          const px = Math.max(10, Math.min(stage.width, stage.height) * (baseFont / 300));
+          return (
+            <textarea
+              autoFocus
+              value={editing.value}
+              onChange={(e) => setEditing({ key: editing.key, value: e.target.value })}
+              onBlur={commitEdit}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setEditing(null);
+                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  commitEdit();
+                }
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onFocus={(e) => e.currentTarget.select()}
+              className="absolute z-10 resize-none overflow-hidden rounded border-2 border-accent bg-black/70 p-1 text-center text-white shadow-xl focus:outline-none"
+              style={{
+                left: box.left * stage.width,
+                top: box.top * stage.height,
+                width: Math.max(60, box.width * stage.width),
+                height: Math.max(28, box.height * stage.height),
+                fontSize: px,
+                lineHeight: 1.2,
+              }}
+            />
+          );
+        })()}
 
       </div>
     </div>

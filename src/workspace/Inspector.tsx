@@ -295,8 +295,28 @@ export function Inspector({
             className="w-full resize-y rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
           />
         </Row>
+        <h3 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Elements
+        </h3>
+        {(["timer", "title", "message", "clock", "song"] as const).map((k) => {
+          const c = slide[k] as unknown as { visible?: boolean; enabled?: boolean } | undefined;
+          if (!c || typeof c !== "object" || !("visible" in c)) return null;
+          return (
+            <Row key={k} label={k.charAt(0).toUpperCase() + k.slice(1)}>
+              <Check
+                value={c.visible !== false && (k !== "clock" || c.enabled !== false)}
+                onChange={(v) =>
+                  mutateSlide(presentationId, slide.id, (sl) => ({
+                    [k]: { ...(sl as never as Record<string, object>)[k], visible: v, ...(k === "clock" ? { enabled: v } : {}) },
+                  }) as Partial<Slide>)
+                }
+              />
+            </Row>
+          );
+        })}
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Select an element on the canvas to edit its properties.
+          Select an element on the canvas to edit its properties. Double-click a text
+          element to edit it in place; Delete hides the selected element.
         </p>
       </div>
     );
@@ -462,14 +482,39 @@ export function Inspector({
             </select>
           </Row>
           {(cfg.mode ?? "countdown") !== "countup" && (
-            <Row label="Seconds">
-              <Num
-                value={cfg.duration}
-                min={0}
-                max={36000}
-                step={1}
-                onChange={(v) => patchCfg({ duration: Math.round(v) })}
-              />
+            <Row label="Duration">
+              <div className="flex min-w-0 flex-1 items-center gap-1">
+                <input
+                  type="number"
+                  min={0}
+                  max={600}
+                  step={1}
+                  value={Math.floor((cfg.duration ?? 0) / 60)}
+                  onChange={(e) => {
+                    const m = parseInt(e.target.value, 10);
+                    if (isNaN(m)) return;
+                    const sec = (cfg.duration ?? 0) % 60;
+                    patchCfg({ duration: Math.max(0, m) * 60 + sec });
+                  }}
+                  className="w-full min-w-0 rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <span className="shrink-0 text-[10px] text-muted-foreground">min</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={59}
+                  step={1}
+                  value={(cfg.duration ?? 0) % 60}
+                  onChange={(e) => {
+                    const sec = parseInt(e.target.value, 10);
+                    if (isNaN(sec)) return;
+                    const m = Math.floor((cfg.duration ?? 0) / 60);
+                    patchCfg({ duration: m * 60 + Math.min(59, Math.max(0, sec)) });
+                  }}
+                  className="w-full min-w-0 rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <span className="shrink-0 text-[10px] text-muted-foreground">sec</span>
+              </div>
             </Row>
           )}
         </>

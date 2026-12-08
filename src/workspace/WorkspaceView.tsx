@@ -35,6 +35,35 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
         target.tagName === "SELECT" ||
         target.isContentEditable;
       const mod = e.metaKey || e.ctrlKey;
+      if (!mod && (e.key === "Delete" || e.key === "Backspace") && !typing) {
+        // Delete removes objects outright; built-in scene elements
+        // (title/timer/message/…) are structural, so they get hidden —
+        // re-enable them from the slide inspector's Elements section.
+        const st = useEngineStore.getState();
+        const el = st.selectedElement;
+        if (!el) return;
+        const sl =
+          presentation.slides.find((x) => x.id === st.selectedSlideId) ??
+          presentation.slides[0];
+        if (!sl) return;
+        e.preventDefault();
+        if (el.startsWith("object:")) {
+          const id = el.slice(7);
+          st.mutateSlide(presentation.id, sl.id, (cur) => ({
+            objects: cur.objects.filter((o) => o.id !== id),
+          }));
+        } else {
+          st.mutateSlide(presentation.id, sl.id, (cur) => {
+            const cfg = (cur as unknown as Record<string, unknown>)[el] as
+              | { visible?: boolean }
+              | undefined;
+            if (!cfg || typeof cfg !== "object" || !("visible" in cfg)) return {};
+            return { [el]: { ...cfg, visible: false } } as never;
+          });
+        }
+        st.selectElement(null);
+        return;
+      }
       if (!mod) return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey && !typing) {
@@ -57,7 +86,7 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo, copySlide, pasteSlide, presentation.id]);
+  }, [undo, redo, copySlide, pasteSlide, presentation]);
 
   if (!slide) return null;
 
