@@ -38,6 +38,11 @@ fixes back automatically; this repo is the one going forward.
 - Internal timer ids like `__animotimer_bible_verse__` and the `.animopreset` export extension are stable identifiers — do NOT rename (breaks saved presets).
 - Timer backgrounds live in `public/backgrounds/` (39 images, referenced by `src/timer/config/backgrounds.ts`).
 
+## Church context (user's congregation)
+- Sabbath-keeping: services are Saturday, not Sunday — say "Sabbath", never "Sunday service".
+- Event naming: "Family Night" not "Youth Night" — use their terminology in examples,
+  template content, and theme presets.
+
 ## Data migration (NOT done yet)
 Existing users' player library + timer presets live in the old apps' localStorage under
 the old bundle ids (`com.animo.mediaplayer`, `com.luisvalencia.animotimer`). Animo Studio
