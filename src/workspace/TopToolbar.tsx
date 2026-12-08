@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Play, Eraser, MonitorUp, Send, MonitorCog, FolderOpen, Timer, RotateCcw } from "lucide-react";
-import { openAudienceWindow, closeAudienceWindow, toggleAudienceFullscreen, moveAudienceToNextMonitor } from "./outputWindow";
+import { Undo2, Redo2, Check, Type, Radio, ChevronLeft, ChevronRight, Square, Pause, Play, Eraser, MonitorUp, Send, MonitorCog, FolderOpen, Timer, RotateCcw, Projector } from "lucide-react";
+import { openAudienceWindow, closeAudienceWindow, toggleAudienceFullscreen, moveAudienceToNextMonitor, openStageWindow } from "./outputWindow";
 import { uid } from "../engine/types";
 import { DEFAULT_TEXT_BOX } from "../timer/types";
 import { useEngineStore as useEngine } from "../engine/store";
@@ -311,6 +311,14 @@ function LiveControls() {
           </button>
         </>
       )}
+      <span className="mx-0.5 h-4 w-px bg-border" />
+      <button
+        title="Open stage display — operator confidence monitor (current/next, timer, clock, notes)"
+        onClick={() => openStageWindow()}
+        className={btn}
+      >
+        <Projector className="h-4 w-4" />
+      </button>
     </div>
   );
 }

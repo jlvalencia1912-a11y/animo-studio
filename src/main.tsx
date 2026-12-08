@@ -6,6 +6,7 @@ import { VideoWindow } from "./components/VideoWindow";
 import { BannerWindow } from "./components/BannerWindow";
 import { Layout as TimerLayout } from "./timer/components/Layout";
 import { AudienceWindow } from "./workspace/AudienceWindow";
+import { StageWindow } from "./workspace/StageWindow";
 import "./index.css";
 
 const params = new URLSearchParams(window.location.search);
@@ -14,10 +15,13 @@ const isVideo = params.get("video") === "true";
 const isBanner = params.get("banner") === "true";
 const isPresentation = params.get("presentation") === "true";
 const isOutput = params.get("output") === "true";
+const isStage = params.get("stage") === "true";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isOutput ? (
+    {isStage ? (
+      <StageWindow />
+    ) : isOutput ? (
       <AudienceWindow />
     ) : isPresentation ? (
       <TimerLayout />

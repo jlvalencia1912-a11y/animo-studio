@@ -138,3 +138,52 @@ export async function moveAudienceToNextMonitor(): Promise<void> {
     console.error("Failed to move audience window", err);
   }
 }
+
+const STAGE_LABEL = "stage";
+
+export async function isStageWindowOpen(): Promise<boolean> {
+  try {
+    return (await WebviewWindow.getByLabel(STAGE_LABEL)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Open (or focus) the stage display window. Unlike the audience output it
+ *  is a normal decorated window — the operator moves and resizes it like
+ *  any other app window. */
+export async function openStageWindow(): Promise<WebviewWindow | null> {
+  try {
+    const existing = await WebviewWindow.getByLabel(STAGE_LABEL);
+    if (existing) {
+      await existing.setFocus().catch(() => {});
+      return existing;
+    }
+    const win = new WebviewWindow(STAGE_LABEL, {
+      url: new URL("?stage=true", window.location.href).toString(),
+      title: "Animo Studio – Stage",
+      width: 1100,
+      height: 700,
+      minWidth: 640,
+      minHeight: 420,
+      fullscreen: false,
+      decorations: true,
+      resizable: true,
+      visible: true,
+      center: true,
+    });
+    return win;
+  } catch (err) {
+    console.error("Failed to open stage window", err);
+    return null;
+  }
+}
+
+export async function closeStageWindow(): Promise<void> {
+  try {
+    const win = await WebviewWindow.getByLabel(STAGE_LABEL);
+    if (win) await win.close();
+  } catch {
+    // ignore
+  }
+}

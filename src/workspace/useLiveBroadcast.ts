@@ -23,9 +23,16 @@ function buildPayload(): LivePayload | null {
     timer.runningSince = null;
     timer.state = "paused";
   }
+  const nextDeck =
+    pres && s.live.slideIndex + 1 < pres.slides.length
+      ? pres.slides[s.live.slideIndex + 1]
+      : null;
+  const nextSnap = nextDeck ? (JSON.parse(JSON.stringify(nextDeck)) as typeof nextDeck) : null;
   return {
     isLive: s.live.isLive,
     slide: snap,
+    nextSlide: nextSnap,
+    presentationName: pres?.name ?? null,
     slideIndex: s.live.slideIndex,
     slideCount: pres?.slides.length ?? 0,
     blackout: s.live.blackout,

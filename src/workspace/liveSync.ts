@@ -10,10 +10,15 @@ import type { LiveTimerRuntime } from "../engine/timerRuntime";
 const CHANNEL = "animo:live-state";
 const READY = "animo:audience-ready";
 const LABEL = "audience";
+const STAGE_LABEL = "stage";
 
 export interface LivePayload {
   isLive: boolean;
   slide: Slide | null;
+  /** The slide after the current one in the live presentation — the stage
+   *  display's "next" preview. Null when live on the last slide or ad-hoc. */
+  nextSlide: Slide | null;
+  presentationName: string | null;
   slideIndex: number;
   slideCount: number;
   blackout: boolean;
@@ -23,9 +28,12 @@ export interface LivePayload {
 }
 
 export function broadcastLiveState(payload: LivePayload): void {
-  emitTo(LABEL, CHANNEL, payload).catch(() => {
-    // audience window not open — fine, it requests state when it appears
-  });
+  // Audience + stage windows both consume the same snapshot; each ignores
+  // what it doesn't need. Missing windows simply reject the emit — fine,
+  // they request state when they appear.
+  for (const label of [LABEL, STAGE_LABEL]) {
+    emitTo(label, CHANNEL, payload).catch(() => {});
+  }
 }
 
 export function onLiveState(cb: (payload: LivePayload) => void): Promise<() => void> {

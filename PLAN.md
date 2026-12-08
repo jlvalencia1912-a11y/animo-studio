@@ -153,7 +153,7 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
   sequence editing; send-to-audience direct
 - F3. Regression tests: Windows verse text visible, Logo-4 interaction
 
-## Milestone G — Stage display `[ ]`
+## Milestone G — Stage display `[done pending user test]`
 - G1. `?stage=true` window: current content, next slide, countdown, clock, notes
 - G2. Layout editor: reposition/resize elements, save layout presets
 
@@ -227,6 +227,19 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
   snapshot when the navigated slide is the current output, so Previous/Next verse
   reaches the audience immediately without an Apply press — while ordinary edits
   (fonts, positions) correctly stay behind Apply. Same wiring will serve songs.
+
+- 2026-12-07 — **Milestone G [done pending user test]**. Stage display window
+  (`?stage=true`, label `stage`) — the operator confidence monitor: current slide
+  render, next-slide preview, live countdown with state colors (running green /
+  paused amber / finished red), wall clock with seconds + half-size meridiem, and
+  speaker notes. G2 layout editor: every panel drags by its title strip and resizes
+  by its corner grip, arrangement persists to localStorage; named presets (Default,
+  Notes focus, Timer focus) in the header dropdown. LivePayload extended with
+  nextSlide + presentationName and now broadcasts to BOTH audience and stage labels;
+  stage reuses the audience-ready handshake. Toolbar gains a projector button
+  (always visible — operators open the stage display before going live). Notes
+  already existed on slides (`slide.notes`, inspector textarea). Verified: tsc +
+  build pass; visual test pending.
 
 - 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
   workspace slide types: the slide strip timer menu creates countdown, count-up, and
