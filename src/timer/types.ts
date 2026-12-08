@@ -567,7 +567,7 @@ export const DEFAULT_CLOCK: ClockConfig = {
     },
   },
   format: "12h",
-  showSeconds: false,
+  showSeconds: true,
   visible: true,
 };
 

@@ -837,6 +837,25 @@ export const useEngineStore = create<EngineState>()(
         seeded: s.seeded,
         songs: s.songs,
       }),
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as {
+          presentations?: { slides?: { clock?: { showSeconds?: boolean } }[] }[];
+        };
+        if (version < 1 && state?.presentations) {
+          // v1: clocks inherited showSeconds:false from timer preset defaults —
+          // a value nobody ever chose deliberately (the toggle didn't exist in
+          // the workspace yet). The operator expectation is seconds ON, so flip
+          // every existing clock once; the inspector checkbox remains the
+          // authority from here on.
+          for (const pres of state.presentations) {
+            for (const slide of pres.slides ?? []) {
+              if (slide.clock) slide.clock.showSeconds = true;
+            }
+          }
+        }
+        return persisted as never;
+      },
     },
   ),
 );
