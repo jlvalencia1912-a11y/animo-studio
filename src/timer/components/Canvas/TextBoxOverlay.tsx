@@ -1,5 +1,6 @@
 import { memo } from "react";
 import type { TextBoxConfig } from "../../types";
+import { BIBLE_VERSE_OBJECT_ID, BIBLE_REFERENCE_OBJECT_ID } from "../../types";
 import { getSafeFontStack } from "../../utils/fonts";
 
 interface TextBoxOverlayProps {
@@ -67,10 +68,22 @@ function TextBoxOverlayInner({
     borderRadius: "inherit",
   };
 
+  // Scripture objects fade their content in on every text change — keying each
+  // line by the text forces a remount, replaying the animation. This is what
+  // makes verse navigation read as a crossfade instead of a hard cut, in the
+  // workspace, the timer canvas, and the audience output alike.
+  const isBibleObject =
+    config.id === BIBLE_VERSE_OBJECT_ID || config.id === BIBLE_REFERENCE_OBJECT_ID;
+
   return (
     <div style={style}>
       {config.text.split("\n").map((line, i) => (
-        <div key={i}>{line}</div>
+        <div
+          key={isBibleObject ? `${config.text}-${i}` : i}
+          style={isBibleObject ? { animation: "animoVerseFade 0.45s ease-out" } : undefined}
+        >
+          {line}
+        </div>
       ))}
     </div>
   );

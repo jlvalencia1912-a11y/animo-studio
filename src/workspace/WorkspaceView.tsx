@@ -7,6 +7,7 @@ import { Inspector } from "./Inspector";
 import { SlideStrip } from "./SlideStrip";
 import { useLiveBroadcast } from "./useLiveBroadcast";
 import { applyBiblePatch } from "../engine/bibleScene";
+import { BIBLE_VERSE_OBJECT_ID, BIBLE_REFERENCE_OBJECT_ID } from "../timer/types";
 import { MediaDrawer } from "./MediaDrawer";
 
 /** The Milestone B workspace: toolbar on top, canvas + inspector in the
@@ -50,9 +51,17 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
         e.preventDefault();
         if (el.startsWith("object:")) {
           const id = el.slice(7);
-          st.mutateSlide(presentation.id, sl.id, (cur) => ({
-            objects: cur.objects.filter((o) => o.id !== id),
-          }));
+          if (id === BIBLE_VERSE_OBJECT_ID || id === BIBLE_REFERENCE_OBJECT_ID) {
+            // Bible objects are structural — deleting them would break the
+            // verse-sync pipeline, so Delete hides instead of removing.
+            st.mutateSlide(presentation.id, sl.id, (cur) => ({
+              objects: cur.objects.map((o) => (o.id === id ? { ...o, visible: false } : o)),
+            }));
+          } else {
+            st.mutateSlide(presentation.id, sl.id, (cur) => ({
+              objects: cur.objects.filter((o) => o.id !== id),
+            }));
+          }
         } else if (el === "bible") {
           st.mutateSlide(presentation.id, sl.id, (cur) => applyBiblePatch(cur, { visible: false }));
         } else {

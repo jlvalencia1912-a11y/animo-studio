@@ -209,6 +209,17 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
   need one "Reload passage" press to heal their object text. Verified: tsc, build, and
   generator/sync unit tests (13 pass).
 
+- 2026-12-07 — **Scripture UX round 2**. The standalone Bible rail module was REMOVED
+  (verses flow Timer → Send to Present instead; users with it persisted are redirected
+  to Present). Selecting the verse or reference OBJECT on the canvas now exposes the
+  full passage manager (book/chapter/verses/translation/reload + Previous/Next verse
+  navigation + independent verse/reference font styling) — the passage controls are
+  reachable wherever the user clicks. Bible objects can no longer be truly deleted
+  (that would break the sync pipeline); Delete key and the inspector button both hide
+  them instead. Verse/reference text changes now fade in (keyed-remount CSS animation
+  in TextBoxOverlay) so navigation reads as a crossfade in the workspace, timer canvas,
+  and audience output alike. Verified: tsc + build pass.
+
 - 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
   workspace slide types: the slide strip timer menu creates countdown, count-up, and
   break-timer slides (break slides include a live `Back at {return}` message), and the

@@ -80,8 +80,8 @@ interface AppState {
   // UI
   /** Active module in the unified shell. "present" is the default landing;
    *  more modules (themes/stage) arrive in later milestones. */
-  module: "present" | "media" | "timer" | "bible" | "songs";
-  setModule: (m: "present" | "media" | "timer" | "bible" | "songs") => void;
+  module: "present" | "media" | "timer" | "songs";
+  setModule: (m: "present" | "media" | "timer" | "songs") => void;
   view: ViewMode;
   search: string;
   sortBy: "title" | "artist" | "album" | "addedAt" | "trackNumber";

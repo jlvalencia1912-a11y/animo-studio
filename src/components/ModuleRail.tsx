@@ -1,12 +1,11 @@
-import { MonitorPlay, Music, Timer, Settings, BookOpen, ListMusic } from "lucide-react";
+import { MonitorPlay, Music, Timer, Settings, ListMusic } from "lucide-react";
 import { useAppStore } from "../store";
 
-type ModuleId = "present" | "media" | "timer" | "bible" | "songs";
+type ModuleId = "present" | "media" | "timer" | "songs";
 
 const MODULES: { id: ModuleId; label: string; icon: typeof Music }[] = [
   { id: "present", label: "Present", icon: MonitorPlay },
   { id: "media", label: "Media", icon: Music },
-  { id: "bible", label: "Bible", icon: BookOpen },
   { id: "songs", label: "Songs", icon: ListMusic },
   { id: "timer", label: "Timer", icon: Timer },
 ];

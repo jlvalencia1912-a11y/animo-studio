@@ -24,7 +24,6 @@ import { openMiniPlayer } from "./lib/window";
 import TimerApp from "./timer/TimerApp";
 import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
-import { BibleModule } from "./modules/BibleModule";
 import { SongsModule } from "./modules/SongsModule";
 
 interface ScanProgressPayload {
@@ -75,6 +74,12 @@ export function App() {
   useEffect(() => {
     startBridge();
   }, []);
+
+  // The Bible rail module was removed (verses flow Timer → Present instead);
+  // anyone with it persisted lands on Present rather than the media fallback.
+  useEffect(() => {
+    if ((module as string) === "bible") useAppStore.getState().setModule("present");
+  }, [module]);
 
   // Keep the native close-to-tray behavior in sync with the setting
   useEffect(() => {
@@ -266,8 +271,6 @@ export function App() {
           </div>
         ) : module === "present" ? (
           <PresentHome />
-        ) : module === "bible" ? (
-          <BibleModule />
         ) : module === "songs" ? (
           <SongsModule />
         ) : (

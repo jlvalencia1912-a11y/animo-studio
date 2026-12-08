@@ -3,6 +3,7 @@ import { useEngineStore } from "../engine/store";
 import type { Slide } from "../engine/types";
 import type { SceneElementKey } from "./sceneUtils";
 import type { TextBoxConfig, TimerMode } from "../timer/types";
+import { BIBLE_VERSE_OBJECT_ID, BIBLE_REFERENCE_OBJECT_ID } from "../timer/types";
 import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
 import type { BackgroundConfig, BibleConfig } from "../timer/types";
 import { useState } from "react";
@@ -349,7 +350,17 @@ export function Inspector({
         objects: sl.objects.map((o) => (o.id === id ? ({ ...o, ...partial } as typeof o) : o)),
       }));
     const isText = !("value" in obj) && !("file" in obj);
-    const label = "value" in obj ? "QR code" : "file" in obj ? "Logo" : "Text box";
+    const isBibleObject = id === BIBLE_VERSE_OBJECT_ID || id === BIBLE_REFERENCE_OBJECT_ID;
+    const label =
+      id === BIBLE_VERSE_OBJECT_ID
+        ? "Verse text"
+        : id === BIBLE_REFERENCE_OBJECT_ID
+          ? "Reference line"
+          : "value" in obj
+            ? "QR code"
+            : "file" in obj
+              ? "Logo"
+              : "Text box";
     return (
       <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -390,14 +401,44 @@ export function Inspector({
             </Row>
           </>
         )}
-        <button
-          onClick={() =>
-            patch(key, (sl) => ({ objects: sl.objects.filter((o) => o.id !== id) }))
-          }
-          className="mt-1 rounded-lg border border-danger/40 px-2 py-1 text-xs text-danger transition hover:bg-danger/10"
-        >
-          Delete object
-        </button>
+        {isBibleObject ? (
+          // Bible objects are structural: removing them would break the sync
+          // that keeps the verse text in step with navigation, so hide instead.
+          <button
+            onClick={() => patchObj({ visible: false } as Partial<typeof obj>)}
+            className="mt-1 rounded-lg border border-danger/40 px-2 py-1 text-xs text-danger transition hover:bg-danger/10"
+          >
+            Hide object
+          </button>
+        ) : (
+          <button
+            onClick={() =>
+              patch(key, (sl) => ({ objects: sl.objects.filter((o) => o.id !== id) }))
+            }
+            className="mt-1 rounded-lg border border-danger/40 px-2 py-1 text-xs text-danger transition hover:bg-danger/10"
+          >
+            Delete object
+          </button>
+        )}
+        {isBibleObject && (
+          // Selecting the verse or reference object exposes the same passage
+          // management as the Scripture element — pick any book/chapter/verse,
+          // step through verses, and restyle each line independently.
+          <>
+            <div className="my-1 border-t border-border" />
+            <BibleElementEditor
+              cfg={slide.bible}
+              slide={slide}
+              mutate={(fn) => mutateSlide(presentationId, slide.id, fn)}
+              patchCfg={(partial) => patch(key, (sl) => applyBiblePatch(sl, partial))}
+              patchStyle={(partial) =>
+                patch(key, (sl) =>
+                  applyBiblePatch(sl, { style: { ...sl.bible.style, ...partial } }),
+                )
+              }
+            />
+          </>
+        )}
       </div>
     );
   }
