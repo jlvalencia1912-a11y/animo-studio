@@ -241,6 +241,18 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
   already existed on slides (`slide.notes`, inspector textarea). Verified: tsc +
   build pass; visual test pending.
 
+- 2026-12-08 — **PowerPoint/PDF import + remote control**. Cross-platform pipeline
+  (no Keynote — automation proved modal-fragile and macOS-only): LibreOffice headless
+  converts .pptx/.ppt/.odp to PDF (private profile dir so a running GUI instance
+  can't steal the conversion), pdf.js rasterizes pages to PNGs in the webview, each
+  image becomes a full-bleed media slide — afterwards they are ordinary slides for
+  live output, stage display current/next, everything. PDFs import directly with no
+  LibreOffice dependency. Slide strip gains an Import button with progress/errors.
+  LibreOffice auto-detected per-OS (installed to ~/Applications on this Mac).
+  Workspace arrow/PageUp/PageDown/space keys now drive liveNext/livePrev while live —
+  the keys presentation remotes emulate, so clickers work out of the box.
+  Verified: tsc, build, cargo check, LibreOffice conversion of a test deck.
+
 - 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
   workspace slide types: the slide strip timer menu creates countdown, count-up, and
   break-timer slides (break slides include a live `Back at {return}` message), and the

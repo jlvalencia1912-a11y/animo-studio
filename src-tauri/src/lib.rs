@@ -793,6 +793,107 @@ fn video_thumbnail(app: tauri::AppHandle, path: String) -> Option<CoverArt> {
 
 struct CloseToTray(std::sync::Mutex<bool>);
 
+/// Locate a LibreOffice installation (per-OS default install spots).
+fn find_soffice() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    #[cfg(target_os = "macos")]
+    {
+        candidates.push(PathBuf::from("/Applications/LibreOffice.app/Contents/MacOS/soffice"));
+        if let Some(home) = std::env::var_os("HOME") {
+            candidates.push(PathBuf::from(home).join("Applications/LibreOffice.app/Contents/MacOS/soffice"));
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        candidates.push(PathBuf::from("C:\\Program Files\\LibreOffice\\program\\soffice.exe"));
+        candidates.push(PathBuf::from("C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        candidates.push(PathBuf::from("/usr/bin/soffice"));
+        candidates.push(PathBuf::from("/usr/local/bin/soffice"));
+    }
+    candidates.into_iter().find(|p| p.exists())
+}
+
+/// Convert a PowerPoint (.ppt/.pptx) to PDF using LibreOffice headless —
+/// the only cross-platform (macOS/Windows/Linux) conversion path, and fully
+/// unattended: no GUI, no modal dialogs. Returns the PDF path. The frontend
+/// rasterizes pages itself with pdf.js.
+/// SYNC command: tauri runs those on a thread pool, so the conversion (which
+/// can take half a minute for big decks) never stalls the async runtime.
+#[tauri::command]
+fn convert_powerpoint(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    use std::process::Command;
+
+    let soffice = find_soffice().ok_or(
+        "LibreOffice not found — install it to convert PowerPoint files (or import a PDF instead).",
+    )?;
+
+    let stamp = std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let out_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("pptx-imports")
+        .join(format!("{}", stamp));
+    std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+
+    // A private profile dir keeps conversion independent of any running
+    // LibreOffice instance — without it soffice forwards to the existing GUI
+    // process and the headless conversion silently never happens.
+    let profile = out_dir.join("lo-profile");
+    let out = Command::new(&soffice)
+        .arg(format!("-env:UserInstallation=file://{}", profile.to_string_lossy()))
+        .arg("--headless")
+        .arg("--norestore")
+        .arg("--convert-to")
+        .arg("pdf")
+        .arg("--outdir")
+        .arg(&out_dir)
+        .arg(&path)
+        .output()
+        .map_err(|e| format!("failed to run LibreOffice: {e}"))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("LibreOffice conversion failed: {}", stderr.trim()));
+    }
+
+    let stem = Path::new(&path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "slides".into());
+    let pdf = out_dir.join(format!("{stem}.pdf"));
+    if !pdf.exists() {
+        return Err("LibreOffice produced no PDF — the file may be unsupported or corrupt.".into());
+    }
+    Ok(pdf.to_string_lossy().to_string())
+}
+
+/// The app-data folder imported slide images live in (created on demand).
+#[tauri::command]
+fn app_imports_dir(app: tauri::AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("pptx-imports");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+/// Write raw bytes to a path inside the app data dir (imported slide images).
+#[tauri::command]
+fn write_import_image(path: String, data: Vec<u8>) -> Result<(), String> {
+    if let Some(parent) = Path::new(&path).parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, &data).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn set_close_to_tray(state: tauri::State<CloseToTray>, enabled: bool) {
     if let Ok(mut v) = state.0.lock() {
@@ -1129,6 +1230,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            convert_powerpoint,
+            write_import_image,
+            app_imports_dir,
             scan_folders,
             scan_files,
             read_cover,

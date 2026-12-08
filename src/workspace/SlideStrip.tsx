@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Copy, Trash2, ClipboardPaste, ClipboardCopy, Timer } from "lucide-react";
+import { Plus, Copy, Trash2, ClipboardPaste, ClipboardCopy, Timer, FileInput } from "lucide-react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { importPowerPoint, importPdf } from "../engine/powerpoint";
 import { PresentationView } from "../timer/components/PresentationView";
 import { useEngineStore } from "../engine/store";
 import type { Presentation } from "../engine/types";
@@ -35,6 +37,31 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
   } = useEngineStore();
   const [drag, setDrag] = useState<StripDrag | null>(null);
   const [timerMenuOpen, setTimerMenuOpen] = useState(false);
+  const [importing, setImporting] = useState<string | null>(null);
+
+  const runImport = async () => {
+    const picked = await open({
+      multiple: false,
+      filters: [
+        { name: "PowerPoint or PDF", extensions: ["pptx", "ppt", "odp", "pdf"] },
+      ],
+    });
+    if (typeof picked !== "string") return;
+    const isPdf = /\.pdf$/i.test(picked);
+    setImporting(isPdf ? "Importing PDF…" : "Converting PowerPoint…");
+    try {
+      const count = isPdf
+        ? await importPdf(presentation.id, picked)
+        : await importPowerPoint(presentation.id, picked, (done, total) =>
+            setImporting(`Rendering slide ${done}/${total}…`),
+          );
+      setImporting(null);
+      if (!count) setImporting("No slides imported");
+    } catch (err) {
+      setImporting(String(err).slice(0, 120));
+      // leave the error visible — the user needs to read it; cleared on next try
+    }
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<StripDrag | null>(null);
   dragRef.current = drag;
@@ -153,6 +180,21 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
+        <span className="mx-0.5 h-3.5 w-px bg-border" />
+        <button
+          title="Import PowerPoint or PDF — each page becomes a slide"
+          onClick={runImport}
+          disabled={!!importing}
+          className="flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium text-muted-foreground transition hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+        >
+          <FileInput className="h-3.5 w-3.5" />
+          Import
+        </button>
+        {importing && (
+          <span className="ml-1 max-w-64 truncate text-[10px] text-muted-foreground">
+            {importing}
+          </span>
+        )}
         {drag?.active && (
           <span className="ml-2 text-[10px] text-muted-foreground">
             release to move slide {drag.from + 1} to position {(drag.target ?? drag.from) + 1}

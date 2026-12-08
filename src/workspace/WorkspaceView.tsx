@@ -76,6 +76,22 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
         st.selectElement(null);
         return;
       }
+      // Slide advancement — the keys presentation remotes send. Clickers
+      // variously emulate arrows, PageUp/PageDown, or space, so cover them
+      // all; they drive the LIVE slide, not the editing selection.
+      if (!mod && !typing && useEngineStore.getState().live.isLive) {
+        const st = useEngineStore.getState();
+        if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+          e.preventDefault();
+          st.liveNext();
+          return;
+        }
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+          e.preventDefault();
+          st.livePrev();
+          return;
+        }
+      }
       if (!mod) return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey && !typing) {
