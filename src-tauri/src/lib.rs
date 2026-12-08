@@ -1024,6 +1024,48 @@ pub fn run() {
             start_media_server();
             start_pip_watcher(app.handle().clone());
 
+            // The window-state plugin faithfully restores whatever geometry
+            // was last saved — including geometry captured on an external
+            // monitor that no longer exists, which has repeatedly made the
+            // main window "open" entirely off-screen (looks like the app
+            // never starts). If less than a sliver of the window intersects
+            // ANY current monitor, force it back to a sane centered default.
+            if let Some(main) = app.get_webview_window("main") {
+                let visible_enough = (|| {
+                    let pos = main.outer_position().ok()?;
+                    let size = main.outer_size().ok()?;
+                    let monitors = main.available_monitors().ok()?;
+                    let wx1 = pos.x as i64;
+                    let wy1 = pos.y as i64;
+                    let wx2 = wx1 + size.width as i64;
+                    let wy2 = wy1 + size.height as i64;
+                    for m in monitors {
+                        let mp = m.position();
+                        let ms = m.size();
+                        let mx1 = mp.x as i64;
+                        let my1 = mp.y as i64;
+                        let mx2 = mx1 + ms.width as i64;
+                        let my2 = my1 + ms.height as i64;
+                        let ox = (wx2.min(mx2) - wx1.max(mx1)).max(0);
+                        let oy = (wy2.min(my2) - wy1.max(my1)).max(0);
+                        // need at least a 200x200 patch visible to count as usable
+                        if ox >= 200 && oy >= 200 {
+                            return Some(true);
+                        }
+                    }
+                    Some(false)
+                })();
+                if visible_enough == Some(false) {
+                    use tauri::{LogicalPosition, LogicalSize, Position, Size};
+                    let _ = main.set_size(Size::Logical(LogicalSize::new(1280.0, 800.0)));
+                    let _ = main.set_position(Position::Logical(LogicalPosition::new(120.0, 80.0)));
+                    let _ = main.center();
+                    let _ = main.show();
+                    let _ = main.unminimize();
+                    let _ = main.set_focus();
+                }
+            }
+
             use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
             let menu = Menu::with_items(app, &[
                 &Submenu::with_items(app, "File", true, &[
