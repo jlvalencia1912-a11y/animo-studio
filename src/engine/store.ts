@@ -70,6 +70,11 @@ interface EngineState {
   /** Re-send the current slide to the audience — the Apply action: edits are
    *  invisible on the output until this is pressed. */
   liveApply: () => void;
+  /** If the given deck slide is currently the live output, re-clone it into
+   *  the live snapshot so the audience sees the change immediately. Used by
+   *  verse navigation, which is a presentation-time operation rather than an
+   *  edit — scripture must reach the audience without an Apply press. */
+  syncLiveSlideFromDeck: (presentationId: string, slideId: string) => void;
   /** Deep-merge a partial scene patch into a slide; fn form gets the slide. */
   mutateSlide: (
     presentationId: string,
@@ -643,6 +648,18 @@ export const useEngineStore = create<EngineState>()(
               slide: cloneSlide(targetSlide),
               timer: changed ? freshLiveTimer() : st.live.timer,
             },
+          };
+        }),
+
+      syncLiveSlideFromDeck: (presentationId, slideId) =>
+        set((st) => {
+          if (!st.live.isLive || st.live.presentationId !== presentationId) return st;
+          if (!st.live.slide || st.live.slide.id !== slideId) return st;
+          const pres = st.presentations.find((p) => p.id === presentationId);
+          const deck = pres?.slides.find((x) => x.id === slideId);
+          if (!deck) return st;
+          return {
+            live: { ...st.live, slide: cloneSlide(deck), tick: st.live.tick + 1 },
           };
         }),
 

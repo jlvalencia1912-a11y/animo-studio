@@ -4,8 +4,7 @@ import type { Slide } from "../engine/types";
 import type { SceneElementKey } from "./sceneUtils";
 import type { TextBoxConfig, TimerMode } from "../timer/types";
 import { BIBLE_VERSE_OBJECT_ID, BIBLE_REFERENCE_OBJECT_ID } from "../timer/types";
-import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
-import type { BackgroundConfig, BibleConfig } from "../timer/types";
+import type { BibleConfig } from "../timer/types";
 import { useState } from "react";
 import { useAppStore as useTimerStore } from "../timer/store";
 import { FONT_OPTIONS } from "../timer/utils/fonts";
@@ -181,121 +180,6 @@ export function Inspector({
         <span className="-mt-2 text-[10px] text-muted-foreground">
           seconds, 0 = manual
         </span>
-        <h3 className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Background
-        </h3>
-        <Row label="Type">
-          <select
-            value={slide.background.type}
-            onChange={(e) => {
-              const type = e.target.value as BackgroundConfig["type"];
-              mutateSlide(presentationId, slide.id, (sl) => ({
-                background: {
-                  ...sl.background,
-                  type,
-                  value:
-                    type === "solid"
-                      ? "#0f172a"
-                      : type === "image"
-                        ? (PRESET_BACKGROUNDS[0]?.image ?? sl.background.value)
-                        : type === "video"
-                          ? sl.background.value
-                          : type === "aurora"
-                            ? "aurora-1"
-                            : type === "waves"
-                              ? "waves-1"
-                              : "gradient-1",
-                },
-              }));
-            }}
-            className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
-          >
-            <option value="solid">Solid color</option>
-            <option value="gradient">Gradient</option>
-            <option value="aurora">Aurora</option>
-            <option value="waves">Waves</option>
-            <option value="image">Image</option>
-          </select>
-        </Row>
-        {slide.background.type === "solid" && (
-          <Row label="Color">
-            <Color
-              value={slide.background.value}
-              onChange={(v) =>
-                mutateSlide(presentationId, slide.id, (sl) => ({
-                  background: { ...sl.background, value: v },
-                }))
-              }
-            />
-          </Row>
-        )}
-        {(slide.background.type === "gradient" ||
-          slide.background.type === "aurora" ||
-          slide.background.type === "waves") && (
-          <Row label="Style">
-            <select
-              value={slide.background.value}
-              onChange={(e) =>
-                mutateSlide(presentationId, slide.id, (sl) => ({
-                  background: { ...sl.background, value: e.target.value },
-                }))
-              }
-              className="w-full rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
-            >
-              {Array.from(
-                { length: slide.background.type === "gradient" ? 4 : 2 },
-                (_, i) => i + 1,
-              ).map((n) => (
-                <option key={n} value={`${slide.background.type}-${n}`}>
-                  Style {n}
-                </option>
-              ))}
-            </select>
-          </Row>
-        )}
-        {slide.background.type === "image" && (
-          <div className="grid max-h-48 grid-cols-3 gap-1.5 overflow-y-auto">
-            {PRESET_BACKGROUNDS.map((bg) => (
-              <button
-                key={bg.id}
-                title={bg.name}
-                onClick={() =>
-                  mutateSlide(presentationId, slide.id, (sl) => ({
-                    background: { ...sl.background, type: "image", value: bg.image, presetId: bg.id },
-                  }))
-                }
-                className={`aspect-video overflow-hidden rounded border-2 transition ${
-                  slide.background.presetId === bg.id
-                    ? "border-accent"
-                    : "border-transparent hover:border-accent/50"
-                }`}
-              >
-                <img src={bg.thumbnail} alt={bg.name} className="h-full w-full object-cover" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
-        <Row label="Bright">
-          <Slider
-            value={slide.background.brightness}
-            max={2}
-            onChange={(v) =>
-              mutateSlide(presentationId, slide.id, (sl) => ({
-                background: { ...sl.background, brightness: v },
-              }))
-            }
-          />
-        </Row>
-        <Row label="Blur">
-          <Slider
-            value={slide.background.blur / 40}
-            onChange={(v) =>
-              mutateSlide(presentationId, slide.id, (sl) => ({
-                background: { ...sl.background, blur: Math.round(v * 40) },
-              }))
-            }
-          />
-        </Row>
         <Row label="Notes">
           <textarea
             value={slide.notes ?? ""}
@@ -429,6 +313,7 @@ export function Inspector({
             <BibleElementEditor
               cfg={slide.bible}
               slide={slide}
+              presentationId={presentationId}
               mutate={(fn) => mutateSlide(presentationId, slide.id, fn)}
               patchCfg={(partial) => patch(key, (sl) => applyBiblePatch(sl, partial))}
               patchStyle={(partial) =>
@@ -538,7 +423,7 @@ export function Inspector({
         </Row>
       )}
       {key === "bible" && (
-        <BibleElementEditor key={slide.id} cfg={cfg as BibleConfig} patchCfg={patchCfg} patchStyle={patchStyle} slide={slide} mutate={(fn) => patch("bible", fn)} />
+        <BibleElementEditor key={slide.id} cfg={cfg as BibleConfig} patchCfg={patchCfg} patchStyle={patchStyle} slide={slide} presentationId={presentationId} mutate={(fn) => patch("bible", fn)} />
       )}
       {key === "timer" && (
         <>
@@ -614,12 +499,14 @@ function BibleElementEditor({
   patchStyle,
   slide,
   mutate,
+  presentationId,
 }: {
   cfg: BibleConfig;
   patchCfg: (partial: Record<string, unknown>) => void;
   patchStyle: (partial: Record<string, unknown>) => void;
   slide: Slide;
   mutate: (fn: (sl: Slide) => Partial<Slide>) => void;
+  presentationId: string;
 }) {
   const bibleSettings = useTimerStore((s) => s.settings.bible);
   const parsed = parseReference(cfg.reference);
@@ -633,11 +520,16 @@ function BibleElementEditor({
     patchCfg({ referenceStyle: { ...cfg.referenceStyle, ...partial } });
 
   const [navigating, setNavigating] = useState(false);
+  const syncLive = useEngineStore((s) => s.syncLiveSlideFromDeck);
   const navigateVerse = async (direction: "next" | "prev") => {
     // Fast path: the verse is already in the loaded passage.
     const local = navigateBiblePatch(slide, direction);
     if (local) {
       mutate((sl) => applyBiblePatch(sl, local));
+      // Verse navigation is a presentation-time operation: if this slide is
+      // the live output, the audience must see the new verse immediately —
+      // no Apply press required.
+      syncLive(presentationId, slide.id);
       return;
     }
     // Edge of the passage: extend into the chapter (chapter cache makes this
@@ -648,6 +540,7 @@ function BibleElementEditor({
     setNavigating(false);
     if (patch) {
       mutate((sl) => applyBiblePatch(sl, patch));
+      syncLive(presentationId, slide.id);
     }
   };
 
