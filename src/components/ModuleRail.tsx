@@ -1,16 +1,18 @@
-import { MonitorPlay, Music, Timer, Settings } from "lucide-react";
+import { MonitorPlay, Music, Timer, Settings, BookOpen, ListMusic } from "lucide-react";
 import { useAppStore } from "../store";
 
-type ModuleId = "present" | "media" | "timer";
+type ModuleId = "present" | "media" | "timer" | "bible" | "songs";
 
 const MODULES: { id: ModuleId; label: string; icon: typeof Music }[] = [
   { id: "present", label: "Present", icon: MonitorPlay },
   { id: "media", label: "Media", icon: Music },
+  { id: "bible", label: "Bible", icon: BookOpen },
+  { id: "songs", label: "Songs", icon: ListMusic },
   { id: "timer", label: "Timer", icon: Timer },
 ];
 
 /** Narrow left rail for switching between application modules.
- *  Bible/Songs/Themes/Stage join this rail in later milestones. */
+ *  Themes/Stage join this rail in later milestones. */
 export function ModuleRail() {
   const module = useAppStore((s) => s.module);
   const setModule = useAppStore((s) => s.setModule);

@@ -146,7 +146,7 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 - E2. All existing presets/import/export preserved via migration
 - E3. Timer controls available in live operator bar (start/pause/reset/+time)
 
-## Milestone F — Bible & Songs `[ ]`
+## Milestone F — Bible & Songs `[done pending user test]`
 - F1. Bible module: search/select verses → generate scripture slides into deck
   (multi-verse sequencing, prev/next scripture live navigation)
 - F2. Songs module: lyrics store, verse/chorus organization → one slide per section,
@@ -171,6 +171,28 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 
 # 4. EXECUTION LOG
 (newest first — what was done, what tested, what's next)
+
+- 2026-12-07 — **Milestone F [done pending user test]**. Bible & Songs modules live in
+  the module rail. F1: Bible module — book/chapter/verses lookup with translation picker
+  (reuses the timer bible provider stack incl. keychain API key + chapter cache), verse
+  preview grouped by slide, one slide per verse (1–3 per slide selectable) generated into
+  any deck; because sequencing is deck-level, live prev/next IS scripture navigation.
+  Scripture renders through `BibleOverlay` inside `PresentationView` — the old
+  object-sync mechanism (`BIBLE_VERSE_OBJECT_ID` text boxes) is bypassed entirely in the
+  engine path, which eliminates the Windows missing-verse-text bug class (single shared
+  renderer, no sync to fail) and the Logo-4 interaction (verse text is a scene element,
+  not a layerable object). Objects now render sorted by `layer` ascending so the
+  inspector's Layer control is authoritative. Scripture is a selectable/movable/hideable
+  scene element in the workspace. F2: Songs module — persistent lyrics library in the
+  engine store (songs with labeled sections: verse/chorus/bridge freeform), section
+  editor with reorder/delete, one slide per non-empty section (song title small on top,
+  lyrics centered large), sequence editing = section ordering, plus per-section
+  **Send live** direct-to-audience ad-hoc output (`sendAdhocSlideLive`, no deck needed).
+  New engine actions: `insertSlides` (bulk, single undo step), songs CRUD,
+  `sendAdhocSlideLive`. Verified: tsc + build clean; generator unit tests (18 pass) and
+  render-level regression tests (verse text renders, reference renders, verse survives a
+  layer-4 logo) run through esbuild+node against the real components. Next: user test of
+  the full flow, then Milestone G (stage display).
 
 - 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
   workspace slide types: the slide strip timer menu creates countdown, count-up, and

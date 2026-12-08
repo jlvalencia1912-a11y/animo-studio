@@ -16,6 +16,7 @@ export type SceneElementKey =
   | "clock"
   | "media"
   | "song"
+  | "bible"
   | `object:${string}`;
 
 /** Uniform editor box: normalized, top-left anchored. */
@@ -71,6 +72,8 @@ export function sceneElements(slide: Slide): ElementBox[] {
   if (slide.media.enabled && slide.media.visible && (slide.media.file || slide.media.path))
     out.push(centerBox("media", "Media", slide.media));
   if (slide.song.visible) out.push(centerBox("song", "Song", slide.song));
+  if (slide.bible.enabled && slide.bible.visible && slide.bible.reference)
+    out.push(centerBox("bible", "Scripture", slide.bible));
   for (const o of slide.objects) {
     if (!o.visible) continue;
     // CanvasObject is a union without a discriminant — infer by shape:
@@ -119,7 +122,7 @@ export function boxPatch(
   }
   const position = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   const size = { width: box.width, height: box.height };
-  const k = key as "timer" | "message" | "title" | "clock" | "media" | "song";
+  const k = key as "timer" | "message" | "title" | "clock" | "media" | "song" | "bible";
   return { [k]: { ...slide[k], position, size } } as Partial<Slide>;
 }
 
@@ -143,7 +146,7 @@ export function fontScalePatch(
       ),
     };
   }
-  const k = key as "timer" | "message" | "title" | "clock" | "media" | "song";
+  const k = key as "timer" | "message" | "title" | "clock" | "media" | "song" | "bible";
   const cfg = slide[k] as unknown as { style?: { fontSize?: number } };
   if (!cfg?.style || cfg.style.fontSize == null) return {};
   return {

@@ -9,6 +9,7 @@ import { TitleOverlay } from "./Canvas/TitleOverlay";
 import { ClockOverlay } from "./Canvas/ClockOverlay";
 import { ObjectOverlay } from "./Canvas/ObjectOverlay";
 import { SongOverlay } from "./Canvas/SongOverlay";
+import { BibleOverlay } from "./Canvas/BibleOverlay";
 
 interface PresentationViewProps {
   state: PresentationState;
@@ -251,7 +252,32 @@ function PresentationViewInner({
           />
         </div>
       )}
-      {state.objects.map((object) => (
+      {state.bible.enabled && state.bible.visible && (
+        <div
+          className="absolute"
+          style={{
+            left: (state.bible.position.x - state.bible.size.width / 2) * containerWidth,
+            top: (state.bible.position.y - state.bible.size.height / 2) * containerHeight,
+            width: state.bible.size.width * containerWidth,
+            height: state.bible.size.height * containerHeight,
+            overflow: "visible",
+          }}
+        >
+          <BibleOverlay
+            config={state.bible}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
+          />
+        </div>
+      )}
+      {[...state.objects]
+        // Layer order is meaningful: higher layer renders on top. Sorting
+        // here (rather than trusting array order) makes the inspector's
+        // Layer control authoritative and prevents a high-layer object —
+        // the historical "Logo at layer 4" bug — from silently covering
+        // content it shouldn't.
+        .sort((a, b) => a.layer - b.layer)
+        .map((object) => (
         <ObjectOverlay
           key={object.id}
           object={object}
@@ -261,7 +287,7 @@ function PresentationViewInner({
           preview={false}
           editable={false}
         />
-      ))}
+        ))}
     </div>
   );
 }

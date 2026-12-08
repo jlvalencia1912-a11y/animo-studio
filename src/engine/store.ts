@@ -3,9 +3,10 @@
 // library is always on disk as the user edits.
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { Presentation, Slide } from "./types";
+import type { Presentation, Slide, Song } from "./types";
 import { uid } from "./types";
 import { blankPresentation, presentationFromPreset, readTimerPresets } from "./migrate";
+import { blankSong } from "./content";
 import type { TimerMode } from "../timer/types";
 import {
   effectiveTimerState,
@@ -93,6 +94,17 @@ interface EngineState {
     name: string,
     afterSlideId?: string,
   ) => void;
+
+  // --- Milestone F: songs library (persisted) + generated-content insertion ---
+  songs: Song[];
+  createSong: (title?: string) => string;
+  updateSong: (id: string, fn: (song: Song) => Partial<Song>) => void;
+  deleteSong: (id: string) => void;
+  /** Bulk-insert generated slides (bible passages, songs) as ONE undo step. */
+  insertSlides: (presentationId: string, slides: Slide[], afterSlideId?: string) => void;
+  /** Push an ad-hoc slide straight to the audience output without any
+   *  presentation context — the songs module's direct send-to-audience. */
+  sendAdhocSlideLive: (slide: Slide) => void;
 
   // Presentation CRUD
   createPresentation: (name?: string) => string;
@@ -744,6 +756,57 @@ export const useEngineStore = create<EngineState>()(
         }));
         return slide.id;
       },
+
+      // --- Milestone F implementations ---
+      songs: [],
+
+      createSong: (title) => {
+        const song = blankSong(title);
+        set((s) => ({ songs: [...s.songs, song] }));
+        return song.id;
+      },
+
+      updateSong: (id, fn) =>
+        set((s) => ({
+          songs: s.songs.map((song) =>
+            song.id === id ? { ...song, ...fn(song), updatedAt: Date.now() } : song,
+          ),
+        })),
+
+      deleteSong: (id) => set((s) => ({ songs: s.songs.filter((song) => song.id !== id) })),
+
+      insertSlides: (presentationId, newSlides, afterSlideId) => {
+        if (!newSlides.length) return;
+        set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
+          presentations: patchPresentation(s.presentations, presentationId, (p) => {
+            const idx = afterSlideId
+              ? p.slides.findIndex((x) => x.id === afterSlideId)
+              : p.slides.length - 1;
+            const slides = [...p.slides];
+            slides.splice(idx + 1, 0, ...newSlides);
+            return { ...p, slides };
+          }),
+          selectedSlideId: newSlides[0].id,
+        }));
+      },
+
+      sendAdhocSlideLive: (slide) =>
+        set((st) => ({
+          live: {
+            ...st.live,
+            isLive: true,
+            presentationId: null,
+            slideIndex: 0,
+            blackout: false,
+            clearAll: false,
+            mediaPlaying: null,
+            slide: cloneSlide(slide),
+            timer: freshLiveTimer(),
+            tick: st.live.tick + 1,
+          },
+        })),
     }),
     {
       name: "animo-studio-engine",
@@ -755,6 +818,7 @@ export const useEngineStore = create<EngineState>()(
         activePresentationId: s.activePresentationId,
         selectedSlideId: s.selectedSlideId,
         seeded: s.seeded,
+        songs: s.songs,
       }),
     },
   ),

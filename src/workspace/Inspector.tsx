@@ -298,16 +298,16 @@ export function Inspector({
         <h3 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Elements
         </h3>
-        {(["timer", "title", "message", "clock", "song"] as const).map((k) => {
+        {(["timer", "title", "message", "clock", "song", "bible"] as const).map((k) => {
           const c = slide[k] as unknown as { visible?: boolean; enabled?: boolean } | undefined;
           if (!c || typeof c !== "object" || !("visible" in c)) return null;
           return (
-            <Row key={k} label={k.charAt(0).toUpperCase() + k.slice(1)}>
+            <Row key={k} label={k === "bible" ? "Scripture" : k.charAt(0).toUpperCase() + k.slice(1)}>
               <Check
                 value={c.visible !== false && (k !== "clock" || c.enabled !== false)}
                 onChange={(v) =>
                   mutateSlide(presentationId, slide.id, (sl) => ({
-                    [k]: { ...(sl as never as Record<string, object>)[k], visible: v, ...(k === "clock" ? { enabled: v } : {}) },
+                    [k]: { ...(sl as never as Record<string, object>)[k], visible: v, ...(k === "clock" || k === "bible" ? { enabled: v } : {}) },
                   }) as Partial<Slide>)
                 }
               />

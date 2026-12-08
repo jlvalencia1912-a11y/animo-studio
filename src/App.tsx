@@ -24,6 +24,8 @@ import { openMiniPlayer } from "./lib/window";
 import TimerApp from "./timer/TimerApp";
 import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
+import { BibleModule } from "./modules/BibleModule";
+import { SongsModule } from "./modules/SongsModule";
 
 interface ScanProgressPayload {
   scanned: number;
@@ -264,6 +266,10 @@ export function App() {
           </div>
         ) : module === "present" ? (
           <PresentHome />
+        ) : module === "bible" ? (
+          <BibleModule />
+        ) : module === "songs" ? (
+          <SongsModule />
         ) : (
           <>
             <Sidebar />

@@ -79,9 +79,9 @@ interface AppState {
 
   // UI
   /** Active module in the unified shell. "present" is the default landing;
-   *  more modules (bible/songs/themes/stage) arrive in later milestones. */
-  module: "present" | "media" | "timer";
-  setModule: (m: "present" | "media" | "timer") => void;
+   *  more modules (themes/stage) arrive in later milestones. */
+  module: "present" | "media" | "timer" | "bible" | "songs";
+  setModule: (m: "present" | "media" | "timer" | "bible" | "songs") => void;
   view: ViewMode;
   search: string;
   sortBy: "title" | "artist" | "album" | "addedAt" | "trackNumber";

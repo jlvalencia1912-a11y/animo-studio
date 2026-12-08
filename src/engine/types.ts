@@ -76,6 +76,25 @@ export type ServiceItem =
   | { type: "media"; trackId: string }
   | { type: "timer"; durationSeconds: number; label?: string };
 
+/** A song in the lyrics library (Milestone F). Sections are the singable
+ *  units — verses, choruses, bridges — each becoming one slide when the
+ *  song is added to a presentation. The label is freeform so churches can
+ *  use their own conventions ("Verse 1", "Chorus", "Estribillo", …). */
+export interface SongSection {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface Song {
+  id: string;
+  title: string;
+  author?: string;
+  sections: SongSection[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
