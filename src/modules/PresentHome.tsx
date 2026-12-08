@@ -91,7 +91,7 @@ export function PresentHome() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1">
       {/* Library column */}
       <div className="flex w-72 shrink-0 flex-col border-r border-border bg-surface">
         <div className="flex items-center gap-2 border-b border-border p-3">

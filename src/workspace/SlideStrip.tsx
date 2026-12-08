@@ -103,7 +103,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
   }, [drag != null, presentation.id, presentation.slides.length, reorderSlides]);
 
   return (
-    <div className="flex h-32 shrink-0 flex-col border-t border-border bg-surface select-none">
+    <div className="flex h-32 w-full min-w-0 shrink-0 flex-col overflow-hidden border-t border-border bg-surface select-none">
       <div className="flex items-center gap-1 border-b border-border px-2 py-1">
         <span className="mr-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Slides
@@ -202,7 +202,21 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
         )}
       </div>
 
-      <div ref={scrollRef} className="flex flex-1 items-center gap-2 overflow-x-auto px-2 py-1.5">
+      <div
+        ref={scrollRef}
+        className="flex flex-1 items-center gap-2 overflow-x-auto px-2 py-1.5"
+        onWheel={(e) => {
+          const el = scrollRef.current;
+          if (!el) return;
+          // Vertical wheel drives horizontal scrolling here — the strip is
+          // the one place where sideways travel is the primary axis, and
+          // most mice can't produce horizontal deltas on their own.
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            el.scrollLeft += e.deltaY;
+            e.preventDefault();
+          }
+        }}
+      >
         {presentation.slides.map((slide, i) => {
           const selected = slide.id === selectedSlideId;
           const isDropTarget = drag?.active && drag.target === i && drag.target !== drag.from;
