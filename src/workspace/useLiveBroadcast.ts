@@ -4,7 +4,48 @@
 import { useEffect, useRef } from "react";
 import { useEngineStore } from "../engine/store";
 import { elapsedMilliseconds } from "../engine/timerRuntime";
+import type { Slide } from "../engine/types";
 import { broadcastLiveState, onAudienceReady, type LivePayload } from "./liveSync";
+import { navigateBiblePatch, extendBiblePatch, applyBiblePatch } from "../engine/bibleScene";
+import { parseReference } from "../timer/utils/bible";
+import { useAppStore as useTimerStore } from "../timer/store";
+import { getBibleApiKey } from "../timer/utils/keyring";
+import type { BibleConfig } from "../timer/types";
+
+/** Synthesize what the slide WOULD look like one verse ahead — purely
+ *  in-memory, nothing is mutated or persisted. */
+function versePreview(slide: Slide, patch: Partial<BibleConfig> | null): Slide | null {
+  if (!patch) return null;
+  const cloned = JSON.parse(JSON.stringify(slide)) as Slide;
+  const preview = { ...cloned, ...applyBiblePatch(cloned, patch) } as Slide;
+  const parsed = parseReference(preview.bible.reference);
+  const verse = preview.bible.verses[preview.bible.currentVerseIndex];
+  if (parsed && verse) {
+    preview.name = `${parsed.book} ${parsed.chapter}:${verse.number}`;
+  }
+  return preview;
+}
+
+/** When the live slide is the deck's last AND a scripture slide whose next
+ *  verse lies beyond the loaded passage, fetch that verse and re-broadcast
+ *  with the Next preview filled in. Chapter caching makes this quick after
+ *  the first touch. */
+async function enhanceNextVerse(base: LivePayload): Promise<void> {
+  if (base.nextSlide || !base.slide) return;
+  const slide = base.slide;
+  if (!slide.bible?.enabled || !slide.bible.verses?.length) return;
+  const settings = useTimerStore.getState().settings.bible;
+  const apiKey = await getBibleApiKey().catch(() => null);
+  const patch = await extendBiblePatch(slide, "next", settings, apiKey || undefined);
+  const preview = versePreview(slide, patch);
+  if (!preview) return;
+  // Re-read the live state: if the operator moved on while we were fetching,
+  // the enhancement is stale and must not overwrite the newer broadcast.
+  const current = buildPayload();
+  if (!current || current.tick !== base.tick) return;
+  current.nextSlide = preview;
+  broadcastLiveState(current);
+}
 
 function buildPayload(): LivePayload | null {
   const s = useEngineStore.getState();
@@ -27,7 +68,13 @@ function buildPayload(): LivePayload | null {
     pres && s.live.slideIndex + 1 < pres.slides.length
       ? pres.slides[s.live.slideIndex + 1]
       : null;
-  const nextSnap = nextDeck ? (JSON.parse(JSON.stringify(nextDeck)) as typeof nextDeck) : null;
+  let nextSnap = nextDeck ? (JSON.parse(JSON.stringify(nextDeck)) as Slide) : null;
+  if (!nextSnap && snap && snap.bible?.enabled && snap.bible.verses?.length) {
+    // End of the deck — but scripture doesn't end at the slide boundary.
+    // When verse navigation can advance within the loaded passage, the Next
+    // panel previews that verse instead of declaring the presentation over.
+    nextSnap = versePreview(snap, navigateBiblePatch(snap, "next"));
+  }
   return {
     isLive: s.live.isLive,
     slide: snap,
@@ -51,7 +98,10 @@ export function useLiveBroadcast() {
     wasFrozen.current = live.frozen;
     if (live.frozen && !freezeFrame) return;
     const payload = buildPayload();
-    if (payload) broadcastLiveState(payload);
+    if (payload) {
+      broadcastLiveState(payload);
+      enhanceNextVerse(payload).catch(() => {});
+    }
   }, [live]);
 
   useEffect(() => {
