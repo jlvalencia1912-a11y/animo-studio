@@ -220,6 +220,14 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
   in TextBoxOverlay) so navigation reads as a crossfade in the workspace, timer canvas,
   and audience output alike. Verified: tsc + build pass.
 
+- 2026-12-07 — **Live scripture navigation**. The slide inspector's Background picker is
+  REMOVED (scenes are built in the timer and cloned wholesale — a separate per-slide
+  background editor in Present contradicts that model). Verse navigation is now a
+  LIVE operation: `syncLiveSlideFromDeck` re-clones the deck slide into the live
+  snapshot when the navigated slide is the current output, so Previous/Next verse
+  reaches the audience immediately without an Apply press — while ordinary edits
+  (fonts, positions) correctly stay behind Apply. Same wiring will serve songs.
+
 - 2026-12-07 — **Milestone E [done pending user test]**. Timer slides are now native
   workspace slide types: the slide strip timer menu creates countdown, count-up, and
   break-timer slides (break slides include a live `Back at {return}` message), and the
