@@ -8,6 +8,7 @@ import {
   type BibleVerse,
   type BibleConfig,
   type Preset,
+  type LogoConfig,
   type TextBoxConfig,
 } from "../timer/types";
 import { syncObjectsForBible } from "./bibleScene";
@@ -129,108 +130,123 @@ export function bibleSlidesFromPreset(preset: Preset, versesPerSlide = 1): Slide
   });
 }
 
-/** Object ids for generated lyric-slide furniture — stable within a slide
- *  so themed reskins and edits behave predictably. */
-const LYRIC_BOX_LAYER = 1;
+/** Generated lyric-slide furniture: the original banner artwork split into
+ *  two transparent PNGs bundled with the app — the bottom strip and the
+ *  sphere badge — plus text boxes positioned inside them. The strip image
+ *  is 1024x110 (aspect 9.31): at full width it renders 0.191 of screen
+ *  height, matching the original system's lower-third proportions. */
+
+function bannerImage(): LogoConfig {
+  return {
+    id: uid(),
+    file: "/lyrics/lyric-strip.png",
+    x: 0.5,
+    y: 0.9045, // bottom-anchored: strip spans y 0.809–1.0
+    width: 1.0,
+    height: 0.191,
+    rotation: 0,
+    opacity: 1,
+    rounded: 0,
+    visible: true,
+    shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+    glow: { enabled: false, color: "#000000", intensity: 0 },
+    layer: 0,
+    locked: false,
+  };
+}
+
+function badgeImage(): LogoConfig {
+  return {
+    id: uid(),
+    file: "/lyrics/lyric-badge.png",
+    x: 0.905,
+    y: 0.115,
+    width: 0.095, // 170x170 art: 0.095 of 1920 ≈ 182px → 0.169 of 1080 high
+    height: 0.169,
+    rotation: 0,
+    opacity: 1,
+    rounded: 0,
+    visible: true,
+    shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+    glow: { enabled: false, color: "#000000", intensity: 0 },
+    layer: 1,
+    locked: false,
+  };
+}
 
 function lyricTextBox(text: string, isTitle: boolean): TextBoxConfig {
   return {
     ...DEFAULT_TEXT_BOX,
     id: uid(),
     text,
-    // Lower-third banner: the box itself carries the bar background, so the
-    // text can never bleed outside the banner — they are the same object.
-    x: 0.5,
-    y: 0.855,
-    width: 0.94,
-    height: 0.15,
-    // Renderer font units scale as min(boxW,boxH) × (units/300): at 1080p the
-    // box is 162px tall, so 90 units ≈ 49px — projection-size lyrics.
-    fontSize: 90,
+    // Centered inside the banner strip's solid band (y ≈ 0.83–0.99).
+    x: 0.47,
+    y: 0.905,
+    width: 0.72,
+    height: 0.115,
+    // Renderer font units scale as min(boxW,boxH) × (units/300): the box is
+    // 124px tall at 1080p, so 110 units ≈ 45px — projection-size lyrics.
+    fontSize: 110,
     color: isTitle ? "#4be3b1" : "#ffffff",
     bold: true,
     italic: isTitle,
     lineHeight: 1.25,
-    backgroundColor: "#123a6e",
-    backgroundOpacity: 0.85,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: "#3d7bc9",
-    layer: LYRIC_BOX_LAYER,
-    shadow: { enabled: true, color: "rgba(0,0,0,0.55)", blur: 8, x: 0, y: 2 },
+    backgroundOpacity: 0,
+    borderWidth: 0,
+    layer: 2,
+    shadow: { enabled: true, color: "rgba(0,0,0,0.65)", blur: 6, x: 0, y: 2 },
   };
 }
 
-function badgeObjects(number: number, book: "new-song" | "appendix"): TextBoxConfig[] {
-  // Circle geometry: at 1080p the badge is ~118px across — width/height
-  // fractions differ because the canvas is 16:9.
-  const circle = {
-    ...DEFAULT_TEXT_BOX,
-    id: uid(),
-    text: "",
-    x: 0.918,
-    y: 0.105,
-    width: 0.0615,
-    height: 0.109,
-    backgroundColor: "#0b7f8c",
-    backgroundOpacity: 0.95,
-    borderRadius: 999,
-    borderWidth: 3,
-    borderColor: "#ffffff",
-    layer: 2,
-    shadow: { enabled: true, color: "rgba(0,0,0,0.4)", blur: 6, x: 0, y: 2 },
-  } as TextBoxConfig;
+function badgeTextObjects(number: number, book: "new-song" | "appendix"): TextBoxConfig[] {
   const numberBox = {
     ...DEFAULT_TEXT_BOX,
     id: uid(),
     text: String(number),
-    x: 0.918,
+    x: 0.905,
     y: 0.098,
-    width: 0.0615,
-    height: 0.07,
-    fontSize: 107, // ≈42px inside the 118px badge at 1080p
+    width: 0.075,
+    height: 0.062,
+    fontSize: 185, // ≈ 41px digits inside the sphere at 1080p
     color: "#ffffff",
     bold: true,
     backgroundOpacity: 0,
     borderWidth: 0,
     layer: 3,
-    shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+    shadow: { enabled: true, color: "rgba(0,0,0,0.5)", blur: 4, x: 0, y: 1 },
   } as TextBoxConfig;
   const labelBox = {
     ...DEFAULT_TEXT_BOX,
     id: uid(),
     text: book === "appendix" ? "APPENDIX" : "NEW SONG",
-    x: 0.918,
+    x: 0.905,
     y: 0.152,
-    width: 0.0615,
-    height: 0.035,
-    fontSize: 28, // ≈11px — the small caption inside the badge
+    width: 0.075,
+    height: 0.024,
+    fontSize: 100, // ≈ 9px caption under the number
     color: "#ffffff",
     bold: true,
     letterSpacing: 0.5,
     backgroundOpacity: 0,
     borderWidth: 0,
     layer: 4,
-    shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+    shadow: { enabled: true, color: "rgba(0,0,0,0.5)", blur: 3, x: 0, y: 1 },
   } as TextBoxConfig;
-  return [circle, numberBox, labelBox];
+  return [numberBox, labelBox];
 }
 
-/** One slide for one song section: the lyric line(s) inside a lower-third
- *  banner — the banner IS the text box background, so lyrics can't bleed
- *  outside it — plus the circular song-number badge top-right when the song
- *  carries hymn-book numbering. Title sections render in the accent green
- *  of the source system; lyric sections in white. */
 export function songSlideForSection(song: Song, section: SongSection): Slide {
   const slide = cleanSlide("song", `${song.title} — ${section.label}`);
   const isTitle = /^title$/i.test(section.label.trim());
   slide.objects = [
+    bannerImage(),
     lyricTextBox(section.text, isTitle),
-    ...(song.number != null ? badgeObjects(song.number, song.book ?? "new-song") : []),
+    ...(song.number != null
+      ? [badgeImage(), ...badgeTextObjects(song.number, song.book ?? "new-song")]
+      : []),
   ];
   return slide;
 }
-
 /** One slide per section, in the song's section order. */
 export function songSlides(song: Song): Slide[] {
   return song.sections

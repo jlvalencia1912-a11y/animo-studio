@@ -1,6 +1,6 @@
 // Songs pipeline tests — pin the generation contract for lyric slides:
-// lower-third banner with the lyrics inside it, circular number badge,
-// title-first styling.
+// the original banner artwork (bottom strip + sphere badge images) with
+// lyrics inside the strip and the song number inside the sphere.
 import { describe, it, expect } from "vitest";
 import { songSlides, songSlideForSection, blankSong, cleanSlide } from "./content";
 import type { Song } from "./types";
@@ -41,60 +41,66 @@ describe("songSlides", () => {
     expect(slides[2].name).toBe("Test Hymn — Chorus");
   });
 
-  it("puts the section text in the lyric banner object with line breaks intact", () => {
+  it("puts the section text in the lyric object with line breaks intact", () => {
     const slide = songSlideForSection(makeSong(), makeSong().sections[1]);
-    const lyric = slide.objects[0] as TextBoxConfig;
+    const lyric = slide.objects[1] as TextBoxConfig;
     expect(lyric.text).toBe("Line one\nLine two");
   });
 
-  it("the banner is the lyric box background — text cannot bleed outside it", () => {
+  it("renders the banner strip artwork bottom-anchored with the lyrics inside its band", () => {
     const slide = songSlideForSection(makeSong(), makeSong().sections[1]);
-    const lyric = slide.objects[0] as TextBoxConfig;
-    // the containment guarantee: the bar is a property of the text box
-    // itself, so the visuals grow with the text by construction
-    expect(lyric.backgroundOpacity).toBeGreaterThan(0.5);
-    expect(lyric.width).toBeGreaterThanOrEqual(0.9); // lower-third strip span
-    expect(lyric.y).toBeGreaterThan(0.7); // bottom of screen
+    const strip = slide.objects[0];
+    expect("file" in strip && strip.file).toBe("/lyrics/lyric-strip.png");
+    // strip spans the full width, bottom of screen
+    expect(strip.width).toBe(1.0);
+    expect(strip.y + strip.height / 2).toBeCloseTo(1.0, 2);
+    // lyrics sit inside the strip's vertical band
+    const lyric = slide.objects[1] as TextBoxConfig;
+    const stripTop = strip.y - strip.height / 2;
+    expect(lyric.y).toBeGreaterThan(stripTop);
+    expect(lyric.y).toBeLessThanOrEqual(1.0);
   });
 
   it("renders lyrics large enough to read from the back row", () => {
     const slide = songSlideForSection(makeSong(), makeSong().sections[1]);
-    const lyric = slide.objects[0] as TextBoxConfig;
+    const lyric = slide.objects[1] as TextBoxConfig;
     const px = effectiveFontPx(1080, lyric, lyric.fontSize);
     expect(px).toBeGreaterThanOrEqual(30);
   });
 
   it("styles the title section in accent italic; verses in white", () => {
     const song = makeSong();
-    const title = songSlideForSection(song, song.sections[0]).objects[0] as TextBoxConfig;
-    const verse = songSlideForSection(song, song.sections[1]).objects[0] as TextBoxConfig;
+    const title = songSlideForSection(song, song.sections[0]).objects[1] as TextBoxConfig;
+    const verse = songSlideForSection(song, song.sections[1]).objects[1] as TextBoxConfig;
     expect(title.italic).toBe(true);
     expect(title.color).not.toBe(verse.color);
     expect(verse.italic).toBe(false);
   });
 
-  it("adds the circular number badge only for hymn-book songs", () => {
+  it("adds the sphere badge artwork with number and label only for hymn-book songs", () => {
     const plain = songSlideForSection(makeSong(), makeSong().sections[1]);
-    expect(plain.objects).toHaveLength(1); // banner only
+    expect(plain.objects).toHaveLength(2); // strip + lyrics
 
     const numbered = songSlideForSection(numberedSong(), numberedSong().sections[1]);
-    expect(numbered.objects).toHaveLength(4); // banner + circle + number + label
-    const circle = numbered.objects[1] as TextBoxConfig;
-    const numberBox = numbered.objects[2] as TextBoxConfig;
-    const label = numbered.objects[3] as TextBoxConfig;
-    expect(circle.borderRadius).toBeGreaterThanOrEqual(999); // circular
+    expect(numbered.objects).toHaveLength(5); // strip + lyrics + sphere + number + label
+    const sphere = numbered.objects[2];
+    const numberBox = numbered.objects[3] as TextBoxConfig;
+    const label = numbered.objects[4] as TextBoxConfig;
+    expect("file" in sphere && sphere.file).toBe("/lyrics/lyric-badge.png");
     expect(numberBox.text).toBe("132");
     expect(label.text).toBe("NEW SONG");
-    // badge sits top-right
-    expect(circle.x).toBeGreaterThan(0.85);
-    expect(circle.y).toBeLessThan(0.2);
+    // badge sits top-right, number and label centered on the sphere
+    expect(sphere.x).toBeGreaterThan(0.85);
+    expect(sphere.y).toBeLessThan(0.2);
+    expect(numberBox.x).toBeCloseTo(sphere.x, 2);
+    expect(label.x).toBeCloseTo(sphere.x, 2);
   });
 
   it("labels appendix songs as APPENDIX in the badge", () => {
     const song = numberedSong();
     song.book = "appendix";
     const slide = songSlideForSection(song, song.sections[1]);
-    expect((slide.objects[3] as TextBoxConfig).text).toBe("APPENDIX");
+    expect((slide.objects[4] as TextBoxConfig).text).toBe("APPENDIX");
   });
 
   it("keeps the scene elements hidden — lyric slides render through objects", () => {
