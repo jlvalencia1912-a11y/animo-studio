@@ -40,6 +40,19 @@ export function onLiveState(cb: (payload: LivePayload) => void): Promise<() => v
   return listen<LivePayload>(CHANNEL, (e) => cb(e.payload));
 }
 
+const NAV = "animo:audience-nav";
+
+/** Audience → operator: arrow/remote keys pressed while the output window
+ *  has focus get forwarded so navigation works no matter which window is
+ *  focused — the clicker must never dead-end in the output. */
+export function emitAudienceNav(direction: "next" | "prev"): void {
+  emitTo("main", NAV, direction).catch(() => {});
+}
+
+export function onAudienceNav(cb: (direction: "next" | "prev") => void): Promise<() => void> {
+  return listen<string>(NAV, (e) => cb(e.payload === "prev" ? "prev" : "next"));
+}
+
 /** Audience → operator handshake: when the window opens it asks for state. */
 export function notifyAudienceReady(): void {
   emitTo("main", READY, true).catch(() => {});

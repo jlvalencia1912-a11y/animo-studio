@@ -26,6 +26,8 @@ import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
 import { SongsModule } from "./modules/SongsModule";
 import { useEngineStore } from "./engine/store";
+import { useLiveBroadcast } from "./workspace/useLiveBroadcast";
+import { onAudienceNav } from "./workspace/liveSync";
 
 interface ScanProgressPayload {
   scanned: number;
@@ -86,6 +88,26 @@ export function App() {
   useEffect(() => {
     invoke("set_close_to_tray", { enabled: settings.closeToTray }).catch(() => {});
   }, [settings.closeToTray]);
+
+  // The live broadcast must run no matter which module is open — it lived
+  // in the workspace before, so switching to Songs silently froze the
+  // audience output.
+  useLiveBroadcast();
+
+  // Keys forwarded from the audience window (it often has focus right after
+  // opening — the clicker must work regardless).
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    onAudienceNav((direction) => {
+      const st = useEngineStore.getState();
+      if (!st.live.isLive) return;
+      if (direction === "next") st.liveNext();
+      else st.livePrev();
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => unlisten?.();
+  }, []);
 
   // Presentation-remote keys are global: arrows/PageUp/PageDown/space advance
   // the live output from ANY module — the operator may be looking at the

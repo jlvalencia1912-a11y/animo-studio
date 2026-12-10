@@ -6,7 +6,6 @@ import { SlideCanvas } from "./SlideCanvas";
 import { Inspector } from "./Inspector";
 import { SlideStrip } from "./SlideStrip";
 import { usePanelSize } from "./usePanelSize";
-import { useLiveBroadcast } from "./useLiveBroadcast";
 import { applyBiblePatch } from "../engine/bibleScene";
 import { BIBLE_VERSE_OBJECT_ID, BIBLE_REFERENCE_OBJECT_ID } from "../timer/types";
 import { MediaDrawer } from "./MediaDrawer";
@@ -20,8 +19,6 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
   const redo = useEngineStore((s) => s.redo);
   const copySlide = useEngineStore((s) => s.copySlide);
   const pasteSlide = useEngineStore((s) => s.pasteSlide);
-
-  useLiveBroadcast();
 
   const slide =
     presentation.slides.find((s) => s.id === selectedSlideId) ??

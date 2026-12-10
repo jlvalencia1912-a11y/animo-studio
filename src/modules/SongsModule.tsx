@@ -272,6 +272,9 @@ export function SongsModule() {
             </button>
             <button
               onClick={() => {
+                // Drop focus from any input — arrow keys must reach the
+                // navigation handler, not move a text caret.
+                (document.activeElement as HTMLElement | null)?.blur?.();
                 ensureAudienceWindow();
                 sendSongLive(songSlides(song), song.id);
               }}

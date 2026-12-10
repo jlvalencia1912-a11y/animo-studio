@@ -4,7 +4,7 @@ import { PresentationView } from "../timer/components/PresentationView";
 import { BackgroundRenderer } from "../timer/components/Canvas/BackgroundRenderer";
 import { slideToPresentationState } from "./sceneUtils";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { onLiveState, notifyAudienceReady, type LivePayload } from "./liveSync";
+import { onLiveState, notifyAudienceReady, emitAudienceNav, type LivePayload } from "./liveSync";
 import { effectiveTimerState, liveTimerDisplaySeconds } from "../engine/timerRuntime";
 
 type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
@@ -81,13 +81,21 @@ export function AudienceWindow() {
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  // Escape always drops out of fullscreen — the output must never trap anyone
+  // Escape always drops out of fullscreen — the output must never trap anyone.
+  // Navigation keys are FORWARDED to the operator: this window often has focus
+  // right after being opened, and the clicker must never dead-end here.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         getCurrentWindow()
           .setFullscreen(false)
           .catch(() => {});
+      } else if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+        e.preventDefault();
+        emitAudienceNav("next");
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault();
+        emitAudienceNav("prev");
       }
     };
     window.addEventListener("keydown", onKey);
