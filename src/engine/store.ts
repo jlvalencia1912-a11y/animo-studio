@@ -55,6 +55,11 @@ interface EngineState {
      *  null = follow the slide's own autoplay/playing config. */
     mediaPlaying: boolean | null;
     slide: Slide | null;
+    /** Ad-hoc live sequence (e.g. a song sent straight from the library):
+     *  when presentationId is null, next/prev step through this queue —
+     *  the worship workflow of sending a song live and walking its lines
+     *  with the remote. */
+    adhocSlides?: Slide[];
     timer: LiveTimerRuntime;
   };
   goLive: () => void;
@@ -106,6 +111,8 @@ interface EngineState {
   // --- Milestone F: songs library (persisted) + generated-content insertion ---
   songs: Song[];
   createSong: (title?: string) => string;
+  /** Bulk-insert imported songs (e.g. a folder of .pro files) in one set. */
+  importSongs: (songs: Song[]) => number;
   updateSong: (id: string, fn: (song: Song) => Partial<Song>) => void;
   deleteSong: (id: string) => void;
   /** Bulk-insert generated slides (bible passages, songs) as ONE undo step. */
@@ -113,6 +120,9 @@ interface EngineState {
   /** Push an ad-hoc slide straight to the audience output without any
    *  presentation context — the songs module's direct send-to-audience. */
   sendAdhocSlideLive: (slide: Slide) => void;
+  /** Send a whole sequence live ad-hoc (song: title first, then lines).
+   *  Remote keys walk the queue; regular deck navigation is unaffected. */
+  sendSongLive: (slides: Slide[]) => void;
 
   // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
   themes: Theme[];
@@ -517,6 +527,7 @@ export const useEngineStore = create<EngineState>()(
             tick: st.live.tick + 1,
             mediaPlaying: null,
             slide: cloneSlide(startSlide),
+            adhocSlides: undefined,
             timer: freshLiveTimer(),
           },
         }));
@@ -536,6 +547,20 @@ export const useEngineStore = create<EngineState>()(
 
       liveNext: () =>
         set((st) => {
+          if (!st.live.presentationId && st.live.adhocSlides?.length) {
+            const next = Math.min(st.live.adhocSlides.length - 1, st.live.slideIndex + 1);
+            if (next === st.live.slideIndex) return st;
+            return {
+              live: {
+                ...st.live,
+                slideIndex: next,
+                tick: st.live.tick + 1,
+                mediaPlaying: null,
+                slide: cloneSlide(st.live.adhocSlides[next]),
+                timer: freshLiveTimer(),
+              },
+            };
+          }
           const pres = st.presentations.find((p) => p.id === st.live.presentationId);
           if (!pres) return st;
           const next = Math.min(pres.slides.length - 1, st.live.slideIndex + 1);
@@ -554,6 +579,20 @@ export const useEngineStore = create<EngineState>()(
 
       livePrev: () =>
         set((st) => {
+          if (!st.live.presentationId && st.live.adhocSlides?.length) {
+            const prev = Math.max(0, st.live.slideIndex - 1);
+            if (prev === st.live.slideIndex) return st;
+            return {
+              live: {
+                ...st.live,
+                slideIndex: prev,
+                tick: st.live.tick + 1,
+                mediaPlaying: null,
+                slide: cloneSlide(st.live.adhocSlides[prev]),
+                timer: freshLiveTimer(),
+              },
+            };
+          }
           const pres = st.presentations.find((p) => p.id === st.live.presentationId);
           if (!pres) return st;
           const prev = Math.max(0, st.live.slideIndex - 1);
@@ -818,6 +857,11 @@ export const useEngineStore = create<EngineState>()(
         return song.id;
       },
 
+      importSongs: (songs) => {
+        if (!songs.length) return 0;
+        set((s) => ({ songs: [...s.songs, ...songs] }));
+        return songs.length;
+      },
       updateSong: (id, fn) =>
         set((s) => ({
           songs: s.songs.map((song) =>
@@ -924,10 +968,30 @@ export const useEngineStore = create<EngineState>()(
             clearAll: false,
             mediaPlaying: null,
             slide: cloneSlide(slide),
+            adhocSlides: undefined,
             timer: freshLiveTimer(),
             tick: st.live.tick + 1,
           },
         })),
+
+      sendSongLive: (slides) => {
+        if (!slides.length) return;
+        set((st) => ({
+          live: {
+            ...st.live,
+            isLive: true,
+            presentationId: null,
+            slideIndex: 0,
+            blackout: false,
+            clearAll: false,
+            mediaPlaying: null,
+            slide: cloneSlide(slides[0]),
+            adhocSlides: slides,
+            timer: freshLiveTimer(),
+            tick: st.live.tick + 1,
+          },
+        }));
+      },
     }),
     {
       name: "animo-studio-engine",

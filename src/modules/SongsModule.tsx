@@ -3,8 +3,12 @@ import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, ArrowRight, Mo
 import { useAppStore } from "../store";
 import { useEngineStore } from "../engine/store";
 import { songSlides, songSlideForSection } from "../engine/content";
-import type { Song } from "../engine/types";
 import { uid } from "../engine/types";
+import { open } from "@tauri-apps/plugin-dialog";
+import { readDir } from "@tauri-apps/plugin-fs";
+import { invoke } from "@tauri-apps/api/core";
+import { importProBytes } from "../engine/songImport";
+import type { Song } from "../engine/types";
 
 const inputCls =
   "rounded border border-border bg-surface-elevated px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent";
@@ -33,15 +37,82 @@ export function SongsModule() {
   const insertSlides = useEngineStore((s) => s.insertSlides);
   const setActivePresentation = useEngineStore((s) => s.setActivePresentation);
   const sendAdhocSlideLive = useEngineStore((s) => s.sendAdhocSlideLive);
+  const importSongs = useEngineStore((s) => s.importSongs);
+  const sendSongLive = useEngineStore((s) => s.sendSongLive);
 
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(songs[0]?.id ?? null);
   const [targetId, setTargetId] = useState<string>(activePresentationId ?? "");
+  const [importing, setImporting] = useState(false);
+  const [importReport, setImportReport] = useState<string | null>(null);
+
+  const runImport = async (paths: string[]) => {
+    if (!paths.length) return;
+    setImporting(true);
+    setImportReport(null);
+    try {
+      const songs: Song[] = [];
+      const skipped: string[] = [];
+      for (const path of paths) {
+        const data = new Uint8Array(await invoke<ArrayBuffer>("read_media_file", { path }));
+        const result = importProBytes(path, data);
+        if (result.song) songs.push(result.song);
+        else skipped.push(`${path.split(/[\\/]/).pop()}: ${result.error}`);
+      }
+      const count = importSongs(songs);
+      setImportReport(
+        `Imported ${count} song${count === 1 ? "" : "s"}` +
+          (skipped.length ? ` — skipped ${skipped.length}: ${skipped.slice(0, 3).join("; ")}${skipped.length > 3 ? ` (+${skipped.length - 3} more)` : ""}` : ""),
+      );
+      if (songs[0]) setSelectedId(songs[0].id);
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const importFiles = async () => {
+    const picked = await open({
+      multiple: true,
+      filters: [{ name: "ProPresenter songs", extensions: ["pro"] }],
+    });
+    if (Array.isArray(picked)) await runImport(picked);
+    else if (typeof picked === "string") await runImport([picked]);
+  };
+
+  const importFolder = async () => {
+    const dir = await open({ directory: true, multiple: false });
+    if (typeof dir !== "string") return;
+    const entries = await readDir(dir);
+    const pros = entries
+      .filter((e) => e.isFile && /\.pro$/i.test(e.name))
+      .map((e) => `${dir}/${e.name}`)
+      .sort((a, b) => {
+        const na = parseInt(a.match(/(\d+)\.pro$/i)?.[1] ?? "0", 10);
+        const nb = parseInt(b.match(/(\d+)\.pro$/i)?.[1] ?? "0", 10);
+        return na - nb;
+      });
+    await runImport(pros);
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const sorted = [...songs].sort((a, b) => a.title.localeCompare(b.title));
-    return q ? sorted.filter((s) => s.title.toLowerCase().includes(q)) : sorted;
+    const bookOrder = (b?: string) => (b === "new-song" ? 0 : b === "appendix" ? 1 : 2);
+    const sorted = [...songs].sort((a, b) => {
+      const bo = bookOrder(a.book) - bookOrder(b.book);
+      if (bo) return bo;
+      if (a.number != null && b.number != null) return a.number - b.number;
+      if (a.number != null) return -1;
+      if (b.number != null) return 1;
+      return a.title.localeCompare(b.title);
+    });
+    return q
+      ? sorted.filter(
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            (s.number != null && String(s.number) === q) ||
+            (s.number != null && String(s.number).padStart(3, "0") === q),
+        )
+      : sorted;
   }, [songs, search]);
 
   const song = songs.find((s) => s.id === selectedId) ?? null;
@@ -72,7 +143,28 @@ export function SongsModule() {
             <Plus className="h-3.5 w-3.5" />
             New song
           </button>
+          <button
+            onClick={importFiles}
+            disabled={importing}
+            title="Import .pro files (select many at once)"
+            className="rounded-lg border border-border px-2 py-2 text-[11px] font-medium text-foreground transition hover:bg-surface-hover disabled:opacity-50"
+          >
+            .pro
+          </button>
+          <button
+            onClick={importFolder}
+            disabled={importing}
+            title="Import every .pro in a folder"
+            className="rounded-lg border border-border px-2 py-2 text-[11px] font-medium text-foreground transition hover:bg-surface-hover disabled:opacity-50"
+          >
+            Folder
+          </button>
         </div>
+        {(importing || importReport) && (
+          <div className="shrink-0 border-b border-border px-3 py-2 text-[11px] text-muted-foreground">
+            {importing ? "Importing…" : importReport}
+          </div>
+        )}
         <div className="shrink-0 border-b border-border p-3">
           <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-elevated px-2 py-1.5">
             <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -101,6 +193,11 @@ export function SongsModule() {
               }`}
             >
               <ListMusic className="h-4 w-4 shrink-0 opacity-60" />
+              {s.number != null && (
+                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                  {String(s.number).padStart(3, "0")}
+                </span>
+              )}
               <span className="min-w-0 flex-1 truncate">{s.title}</span>
               <span className="shrink-0 text-[10px] text-muted-foreground">
                 {s.sections.length}
@@ -154,6 +251,15 @@ export function SongsModule() {
             >
               Add {usableSlides} slide{usableSlides === 1 ? "" : "s"}
               <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => sendSongLive(songSlides(song))}
+              disabled={!usableSlides}
+              title="Send the whole song live — title first, then walk the lines with the remote"
+              className="flex items-center gap-2 rounded-lg bg-danger/80 px-3 py-2 text-xs font-medium text-white transition hover:bg-danger disabled:opacity-50"
+            >
+              <MonitorPlay className="h-4 w-4" />
+              Send song live
             </button>
             <button
               onClick={() => {

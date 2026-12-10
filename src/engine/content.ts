@@ -4,9 +4,11 @@
 // slides, which inherit the timer default scene.
 import {
   DEFAULT_PRESET,
+  DEFAULT_TEXT_BOX,
   type BibleVerse,
   type BibleConfig,
   type Preset,
+  type TextBoxConfig,
 } from "../timer/types";
 import { syncObjectsForBible } from "./bibleScene";
 import { parseReference } from "../timer/bible/reference";
@@ -127,44 +129,105 @@ export function bibleSlidesFromPreset(preset: Preset, versesPerSlide = 1): Slide
   });
 }
 
-/** One slide for one song section: the song title small at the top, the
- *  section lyrics large and centered. */
+/** Object ids for generated lyric-slide furniture — stable within a slide
+ *  so themed reskins and edits behave predictably. */
+const LYRIC_BOX_LAYER = 1;
+
+function lyricTextBox(text: string, isTitle: boolean): TextBoxConfig {
+  return {
+    ...DEFAULT_TEXT_BOX,
+    id: uid(),
+    text,
+    // Lower-third banner: the box itself carries the bar background, so the
+    // text can never bleed outside the banner — they are the same object.
+    x: 0.5,
+    y: 0.855,
+    width: 0.94,
+    height: 0.15,
+    // Renderer font units scale as min(boxW,boxH) × (units/300): at 1080p the
+    // box is 162px tall, so 90 units ≈ 49px — projection-size lyrics.
+    fontSize: 90,
+    color: isTitle ? "#4be3b1" : "#ffffff",
+    bold: true,
+    italic: isTitle,
+    lineHeight: 1.25,
+    backgroundColor: "#123a6e",
+    backgroundOpacity: 0.85,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "#3d7bc9",
+    layer: LYRIC_BOX_LAYER,
+    shadow: { enabled: true, color: "rgba(0,0,0,0.55)", blur: 8, x: 0, y: 2 },
+  };
+}
+
+function badgeObjects(number: number, book: "new-song" | "appendix"): TextBoxConfig[] {
+  // Circle geometry: at 1080p the badge is ~118px across — width/height
+  // fractions differ because the canvas is 16:9.
+  const circle = {
+    ...DEFAULT_TEXT_BOX,
+    id: uid(),
+    text: "",
+    x: 0.918,
+    y: 0.105,
+    width: 0.0615,
+    height: 0.109,
+    backgroundColor: "#0b7f8c",
+    backgroundOpacity: 0.95,
+    borderRadius: 999,
+    borderWidth: 3,
+    borderColor: "#ffffff",
+    layer: 2,
+    shadow: { enabled: true, color: "rgba(0,0,0,0.4)", blur: 6, x: 0, y: 2 },
+  } as TextBoxConfig;
+  const numberBox = {
+    ...DEFAULT_TEXT_BOX,
+    id: uid(),
+    text: String(number),
+    x: 0.918,
+    y: 0.098,
+    width: 0.0615,
+    height: 0.07,
+    fontSize: 107, // ≈42px inside the 118px badge at 1080p
+    color: "#ffffff",
+    bold: true,
+    backgroundOpacity: 0,
+    borderWidth: 0,
+    layer: 3,
+    shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+  } as TextBoxConfig;
+  const labelBox = {
+    ...DEFAULT_TEXT_BOX,
+    id: uid(),
+    text: book === "appendix" ? "APPENDIX" : "NEW SONG",
+    x: 0.918,
+    y: 0.152,
+    width: 0.0615,
+    height: 0.035,
+    fontSize: 28, // ≈11px — the small caption inside the badge
+    color: "#ffffff",
+    bold: true,
+    letterSpacing: 0.5,
+    backgroundOpacity: 0,
+    borderWidth: 0,
+    layer: 4,
+    shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+  } as TextBoxConfig;
+  return [circle, numberBox, labelBox];
+}
+
+/** One slide for one song section: the lyric line(s) inside a lower-third
+ *  banner — the banner IS the text box background, so lyrics can't bleed
+ *  outside it — plus the circular song-number badge top-right when the song
+ *  carries hymn-book numbering. Title sections render in the accent green
+ *  of the source system; lyric sections in white. */
 export function songSlideForSection(song: Song, section: SongSection): Slide {
   const slide = cleanSlide("song", `${song.title} — ${section.label}`);
-  slide.title = {
-    ...slide.title,
-    visible: true,
-    text: song.title,
-    position: { x: 0.5, y: 0.1 },
-    size: { width: 0.8, height: 0.09 },
-    style: {
-      ...slide.title.style,
-      // Font sizes in this renderer are relative units — effective px scale
-      // with the element box's smaller dimension (fontSize/300). The caption
-      // box is short (0.09 of canvas height ≈ 97px at 1080p), so the units
-      // must stay in the same range as any other title: 14 units rendered at
-      // a literally invisible 4.5px. 72 units ≈ 23px here — a caption size.
-      fontSize: 72,
-      color: "#ffffff",
-      opacity: 0.75,
-      bold: true,
-      bevel: false,
-      effect: "none",
-      animation: false,
-    },
-  };
-  slide.message = {
-    ...slide.message,
-    visible: true,
-    text: section.text,
-    position: { x: 0.5, y: 0.55 },
-    size: { width: 0.86, height: 0.7 },
-    style: {
-      ...slide.message.style,
-      fontSize: 26,
-      lineHeight: 1.4,
-    },
-  };
+  const isTitle = /^title$/i.test(section.label.trim());
+  slide.objects = [
+    lyricTextBox(section.text, isTitle),
+    ...(song.number != null ? badgeObjects(song.number, song.book ?? "new-song") : []),
+  ];
   return slide;
 }
 

@@ -109,6 +109,11 @@ export interface Song {
   id: string;
   title: string;
   author?: string;
+  /** Hymn-book numbering — imported .pro songs carry their book + number so
+   *  slides can render the circular number badge and operators can find
+   *  songs the way the congregation calls them out ("New Song 132"). */
+  number?: number;
+  book?: "new-song" | "appendix";
   sections: SongSection[];
   createdAt: number;
   updatedAt: number;

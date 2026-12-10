@@ -25,6 +25,7 @@ import TimerApp from "./timer/TimerApp";
 import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
 import { SongsModule } from "./modules/SongsModule";
+import { useEngineStore } from "./engine/store";
 
 interface ScanProgressPayload {
   scanned: number;
@@ -85,6 +86,31 @@ export function App() {
   useEffect(() => {
     invoke("set_close_to_tray", { enabled: settings.closeToTray }).catch(() => {});
   }, [settings.closeToTray]);
+
+  // Presentation-remote keys are global: arrows/PageUp/PageDown/space advance
+  // the live output from ANY module — the operator may be looking at the
+  // Songs library, not the workspace, when walking a song's lines.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const typing =
+        !!t &&
+        (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      if (typing) return;
+      const st = useEngineStore.getState();
+      if (!st.live.isLive) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+        e.preventDefault();
+        st.liveNext();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault();
+        st.livePrev();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Scan progress events from Rust
   useEffect(() => {
