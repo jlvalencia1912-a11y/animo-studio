@@ -39,6 +39,10 @@ export function SongsModule() {
   const sendAdhocSlideLive = useEngineStore((s) => s.sendAdhocSlideLive);
   const importSongs = useEngineStore((s) => s.importSongs);
   const sendSongLive = useEngineStore((s) => s.sendSongLive);
+  const liveGoToAdhoc = useEngineStore((s) => s.liveGoToAdhoc);
+  const liveAdhocSongId = useEngineStore((s) => s.live.adhocSongId);
+  const liveSlideIndex = useEngineStore((s) => s.live.slideIndex);
+  const liveIsLive = useEngineStore((s) => s.live.isLive);
 
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(songs[0]?.id ?? null);
@@ -123,6 +127,12 @@ export function SongsModule() {
 
   const song = songs.find((s) => s.id === selectedId) ?? null;
   const usableSlides = song ? songSlides(song).length : 0;
+  // Live-line tracking: the adhoc queue only contains non-empty sections,
+  // so map queue index ↔ section index through the same filter.
+  const playableIds = song ? song.sections.filter((x) => x.text.trim()).map((x) => x.id) : [];
+  const thisSongIsLive = !!(song && liveIsLive && liveAdhocSongId === song.id);
+  const liveSectionId =
+    thisSongIsLive && liveSlideIndex < playableIds.length ? playableIds[liveSlideIndex] : null;
 
   const moveSection = (index: number, dir: -1 | 1) => {
     if (!song) return;
@@ -260,7 +270,7 @@ export function SongsModule() {
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
-              onClick={() => sendSongLive(songSlides(song))}
+              onClick={() => sendSongLive(songSlides(song), song.id)}
               disabled={!usableSlides}
               title="Send the whole song live — title first, then walk the lines with the remote"
               className="flex items-center gap-2 rounded-lg bg-danger/80 px-3 py-2 text-xs font-medium text-white transition hover:bg-danger disabled:opacity-50"
@@ -285,7 +295,14 @@ export function SongsModule() {
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <div className="mx-auto flex max-w-2xl flex-col gap-4">
               {song.sections.map((section, i) => (
-                <div key={section.id} className="rounded-lg border border-border bg-surface p-3">
+                <div
+                  key={section.id}
+                  className={`rounded-lg border p-3 transition ${
+                    liveSectionId === section.id
+                      ? "border-danger bg-danger/10 shadow-[0_0_12px_rgba(239,68,68,0.25)]"
+                      : "border-border bg-surface"
+                  }`}
+                >
                   <div className="mb-2 flex items-center gap-2">
                     <input
                       value={section.label}
@@ -299,11 +316,29 @@ export function SongsModule() {
                       placeholder="Verse 1 / Chorus / Bridge…"
                       className={`${inputCls} w-44 text-xs font-semibold`}
                     />
+                    {liveSectionId === section.id && (
+                      <span className="flex items-center gap-1 rounded bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        LIVE
+                      </span>
+                    )}
                     <div className="flex-1" />
                     <button
-                      onClick={() => sendAdhocSlideLive(songSlideForSection(song, section))}
+                      onClick={() => {
+                        if (thisSongIsLive) {
+                          // Song already live: jump the audience straight to
+                          // this line within the queue.
+                          const queueIndex = playableIds.indexOf(section.id);
+                          if (queueIndex >= 0) liveGoToAdhoc(queueIndex);
+                        } else {
+                          sendAdhocSlideLive(songSlideForSection(song, section));
+                        }
+                      }}
                       disabled={!section.text.trim()}
-                      title="Send this section straight to the audience output"
+                      title={
+                        thisSongIsLive
+                          ? "Jump the live output to this line"
+                          : "Send this section straight to the audience output"
+                      }
                       className="flex items-center gap-1.5 rounded bg-danger/20 px-2 py-1 text-[11px] font-medium text-danger transition hover:bg-danger/30 disabled:opacity-40"
                     >
                       <MonitorPlay className="h-3.5 w-3.5" />

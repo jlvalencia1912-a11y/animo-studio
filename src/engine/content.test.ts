@@ -25,11 +25,9 @@ function numberedSong(): Song {
 }
 
 /** Mirror of the renderer's effective-font math: overlays scale fontSize
- *  units as min(boxW, boxH) × (fontUnits/300) CSS px. */
-function effectiveFontPx(canvasH: number, box: { width: number; height: number }, units: number): number {
-  const boxH = box.height * canvasH;
-  const boxW = box.width * canvasH * (16 / 9);
-  return Math.min(boxH, boxW) * (units / 300);
+ *  units as min(STAGE width, height) × (fontUnits/300) CSS px. */
+function effectiveFontPx(canvasH: number, units: number): number {
+  return canvasH * (units / 300);
 }
 
 describe("songSlides", () => {
@@ -51,9 +49,9 @@ describe("songSlides", () => {
     const slide = songSlideForSection(makeSong(), makeSong().sections[1]);
     const strip = slide.objects[0];
     expect("file" in strip && strip.file).toBe("/lyrics/lyric-strip.png");
-    // strip spans the full width, bottom of screen
-    expect(strip.width).toBe(1.0);
-    expect(strip.y + strip.height / 2).toBeCloseTo(1.0, 2);
+    // strip overscans slightly past both edges, bottom of screen
+    expect(strip.width).toBeGreaterThanOrEqual(1.0);
+    expect(strip.y + strip.height / 2).toBeCloseTo(1.0, 1);
     // lyrics sit inside the strip's vertical band
     const lyric = slide.objects[1] as TextBoxConfig;
     const stripTop = strip.y - strip.height / 2;
@@ -64,17 +62,20 @@ describe("songSlides", () => {
   it("renders lyrics large enough to read from the back row", () => {
     const slide = songSlideForSection(makeSong(), makeSong().sections[1]);
     const lyric = slide.objects[1] as TextBoxConfig;
-    const px = effectiveFontPx(1080, lyric, lyric.fontSize);
+    const px = effectiveFontPx(1080, lyric.fontSize);
     expect(px).toBeGreaterThanOrEqual(30);
+    expect(px).toBeLessThanOrEqual(70); // readable, not overwhelming
   });
 
-  it("styles the title section in accent italic; verses in white", () => {
+  it("styles the title section italic and larger; everything white", () => {
     const song = makeSong();
     const title = songSlideForSection(song, song.sections[0]).objects[1] as TextBoxConfig;
     const verse = songSlideForSection(song, song.sections[1]).objects[1] as TextBoxConfig;
     expect(title.italic).toBe(true);
-    expect(title.color).not.toBe(verse.color);
+    expect(title.color).toBe("#ffffff");
+    expect(verse.color).toBe("#ffffff");
     expect(verse.italic).toBe(false);
+    expect(title.fontSize).toBeGreaterThan(verse.fontSize);
   });
 
   it("adds the sphere badge artwork with number and label only for hymn-book songs", () => {

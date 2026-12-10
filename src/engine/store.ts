@@ -60,6 +60,9 @@ interface EngineState {
      *  the worship workflow of sending a song live and walking its lines
      *  with the remote. */
     adhocSlides?: Slide[];
+    /** Which library song the adhoc queue is playing — lets the Songs panel
+     *  highlight the live line. */
+    adhocSongId?: string;
     timer: LiveTimerRuntime;
   };
   goLive: () => void;
@@ -122,7 +125,10 @@ interface EngineState {
   sendAdhocSlideLive: (slide: Slide) => void;
   /** Send a whole sequence live ad-hoc (song: title first, then lines).
    *  Remote keys walk the queue; regular deck navigation is unaffected. */
-  sendSongLive: (slides: Slide[]) => void;
+  sendSongLive: (slides: Slide[], songId?: string) => void;
+  /** Jump the ad-hoc queue to a specific line — clicking a line in the
+   *  Songs panel while that song is live. */
+  liveGoToAdhoc: (index: number) => void;
 
   // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
   themes: Theme[];
@@ -528,6 +534,7 @@ export const useEngineStore = create<EngineState>()(
             mediaPlaying: null,
             slide: cloneSlide(startSlide),
             adhocSlides: undefined,
+            adhocSongId: undefined,
             timer: freshLiveTimer(),
           },
         }));
@@ -548,8 +555,24 @@ export const useEngineStore = create<EngineState>()(
       liveNext: () =>
         set((st) => {
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
-            const next = Math.min(st.live.adhocSlides.length - 1, st.live.slideIndex + 1);
+            // One step PAST the last line fades everything out — banner,
+            // badge and lyrics dim away together, ending the song cleanly.
+            // ← from there restores the last line, so nothing is lost.
+            const len = st.live.adhocSlides.length;
+            const next = Math.min(len, st.live.slideIndex + 1);
             if (next === st.live.slideIndex) return st;
+            if (next === len) {
+              return {
+                live: {
+                  ...st.live,
+                  slideIndex: len,
+                  tick: st.live.tick + 1,
+                  mediaPlaying: null,
+                  slide: null,
+                  timer: freshLiveTimer(),
+                },
+              };
+            }
             return {
               live: {
                 ...st.live,
@@ -580,7 +603,11 @@ export const useEngineStore = create<EngineState>()(
       livePrev: () =>
         set((st) => {
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
-            const prev = Math.max(0, st.live.slideIndex - 1);
+            const len = st.live.adhocSlides.length;
+            // From the faded-out position one past the end, ← brings back
+            // the last line rather than skipping it.
+            const prev =
+              st.live.slideIndex >= len ? len - 1 : Math.max(0, st.live.slideIndex - 1);
             if (prev === st.live.slideIndex) return st;
             return {
               live: {
@@ -996,12 +1023,13 @@ export const useEngineStore = create<EngineState>()(
             mediaPlaying: null,
             slide: cloneSlide(slide),
             adhocSlides: undefined,
+            adhocSongId: undefined,
             timer: freshLiveTimer(),
             tick: st.live.tick + 1,
           },
         })),
 
-      sendSongLive: (slides) => {
+      sendSongLive: (slides, songId) => {
         if (!slides.length) return;
         set((st) => ({
           live: {
@@ -1014,11 +1042,29 @@ export const useEngineStore = create<EngineState>()(
             mediaPlaying: null,
             slide: cloneSlide(slides[0]),
             adhocSlides: slides,
+            adhocSongId: songId,
             timer: freshLiveTimer(),
             tick: st.live.tick + 1,
           },
         }));
       },
+
+      liveGoToAdhoc: (index) =>
+        set((st) => {
+          const queue = st.live.adhocSlides;
+          if (st.live.presentationId || !queue?.length) return st;
+          const idx = Math.max(0, Math.min(queue.length - 1, index));
+          return {
+            live: {
+              ...st.live,
+              slideIndex: idx,
+              tick: st.live.tick + 1,
+              mediaPlaying: null,
+              slide: cloneSlide(queue[idx]),
+              timer: freshLiveTimer(),
+            },
+          };
+        }),
     }),
     {
       name: "animo-studio-engine",

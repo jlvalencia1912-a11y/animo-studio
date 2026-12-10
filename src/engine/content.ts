@@ -141,9 +141,11 @@ function bannerImage(): LogoConfig {
     id: uid(),
     file: "/lyrics/lyric-strip.png",
     x: 0.5,
-    y: 0.9045, // bottom-anchored: strip spans y 0.809–1.0
-    width: 1.0,
-    height: 0.191,
+    y: 0.9007, // bottom-anchored; width overscans 1% per side so the bar is
+    // truly edge-to-edge even when display aspect ratios differ slightly.
+    width: 1.02,
+    height: 0.1986, // exact aspect match with the 1004x110 art — no letterbox
+
     rotation: 0,
     opacity: 1,
     rounded: 0,
@@ -184,10 +186,10 @@ function lyricTextBox(text: string, isTitle: boolean): TextBoxConfig {
     y: 0.905,
     width: 0.72,
     height: 0.115,
-    // Renderer font units scale as min(boxW,boxH) × (units/300): the box is
-    // 124px tall at 1080p, so 110 units ≈ 45px — projection-size lyrics.
-    fontSize: 110,
-    color: isTitle ? "#4be3b1" : "#ffffff",
+    // Renderer font units scale as min(STAGE w,h) × (units/300): at 1080p,
+    // 14 units ≈ 50px lyrics, 17 units ≈ 63px titles — sizes dialed in live.
+    fontSize: isTitle ? 17 : 14,
+    color: "#ffffff",
     bold: true,
     italic: isTitle,
     lineHeight: 1.25,
@@ -204,10 +206,10 @@ function badgeTextObjects(number: number, book: "new-song" | "appendix"): TextBo
     id: uid(),
     text: String(number),
     x: 0.905,
-    y: 0.098,
-    width: 0.075,
-    height: 0.062,
-    fontSize: 185, // ≈ 41px digits inside the sphere at 1080p
+    y: 0.095,
+    width: 0.085,
+    height: 0.075,
+    fontSize: 14, // stage-relative: ≈ 50px digits inside the sphere at 1080p
     color: "#ffffff",
     bold: true,
     backgroundOpacity: 0,
@@ -221,9 +223,9 @@ function badgeTextObjects(number: number, book: "new-song" | "appendix"): TextBo
     text: book === "appendix" ? "APPENDIX" : "NEW SONG",
     x: 0.905,
     y: 0.152,
-    width: 0.075,
-    height: 0.024,
-    fontSize: 100, // ≈ 9px caption under the number
+    width: 0.085,
+    height: 0.038, // tall enough that the caption never clips (overflow hidden)
+    fontSize: 5.5, // ≈ 20px — largest the sphere width fits for NEW SONG
     color: "#ffffff",
     bold: true,
     letterSpacing: 0.5,
