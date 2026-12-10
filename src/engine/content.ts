@@ -139,7 +139,12 @@ export function songSlideForSection(song: Song, section: SongSection): Slide {
     size: { width: 0.8, height: 0.09 },
     style: {
       ...slide.title.style,
-      fontSize: 14,
+      // Font sizes in this renderer are relative units — effective px scale
+      // with the element box's smaller dimension (fontSize/300). The caption
+      // box is short (0.09 of canvas height ≈ 97px at 1080p), so the units
+      // must stay in the same range as any other title: 14 units rendered at
+      // a literally invisible 4.5px. 72 units ≈ 23px here — a caption size.
+      fontSize: 72,
       color: "#ffffff",
       opacity: 0.75,
       bold: true,
