@@ -105,14 +105,20 @@ export function SongsModule() {
       if (b.number != null) return 1;
       return a.title.localeCompare(b.title);
     });
-    return q
-      ? sorted.filter(
-          (s) =>
-            s.title.toLowerCase().includes(q) ||
-            (s.number != null && String(s.number) === q) ||
-            (s.number != null && String(s.number).padStart(3, "0") === q),
-        )
-      : sorted;
+    if (!q) return sorted;
+    // Numeric queries: plain digits match the main book; a prefix (a5, a005)
+    // matches appendix numbers — the two books number independently.
+    const appendixQuery = /^a0*(\d+)$/.exec(q);
+    const plainQuery = /^(\d+)$/.exec(q);
+    return sorted.filter((s) => {
+      if (appendixQuery) {
+        return s.book === "appendix" && s.number === parseInt(appendixQuery[1], 10);
+      }
+      if (plainQuery) {
+        return s.number === parseInt(plainQuery[1], 10);
+      }
+      return s.title.toLowerCase().includes(q);
+    });
   }, [songs, search]);
 
   const song = songs.find((s) => s.id === selectedId) ?? null;
@@ -195,6 +201,7 @@ export function SongsModule() {
               <ListMusic className="h-4 w-4 shrink-0 opacity-60" />
               {s.number != null && (
                 <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                  {s.book === "appendix" ? "A" : ""}
                   {String(s.number).padStart(3, "0")}
                 </span>
               )}
