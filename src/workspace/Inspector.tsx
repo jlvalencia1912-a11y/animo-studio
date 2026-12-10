@@ -115,12 +115,109 @@ function Check({
 
 /** Right-hand property inspector. Edits write to the engine store through
  *  mutateSlide, so every change is undoable + autosaved. */
+function ThemeSection({ presentationId, slide }: { presentationId: string; slide: Slide }) {
+  const themes = useEngineStore((s) => s.themes);
+  const applyTheme = useEngineStore((s) => s.applyTheme);
+  const applyThemeToPresentation = useEngineStore((s) => s.applyThemeToPresentation);
+  const saveSlideAsTheme = useEngineStore((s) => s.saveSlideAsTheme);
+  const deleteTheme = useEngineStore((s) => s.deleteTheme);
+  const [themeId, setThemeId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState("");
+
+  const theme = themes.find((t) => t.id === themeId);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Theme
+      </h3>
+      <div className="flex items-center gap-1">
+        <select
+          value={themeId}
+          onChange={(e) => setThemeId(e.target.value)}
+          className="min-w-0 flex-1 rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground"
+        >
+          <option value="">Choose a theme…</option>
+          {themes.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+        {theme && (
+          <button
+            onClick={() => { deleteTheme(theme.id); setThemeId(""); }}
+            title="Remove this theme"
+            className="shrink-0 rounded border border-danger/40 px-1.5 py-1 text-[10px] text-danger transition hover:bg-danger/10"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      <div className="flex gap-1">
+        <button
+          disabled={!themeId}
+          onClick={() => applyTheme(presentationId, slide.id, themeId)}
+          className="flex-1 rounded-lg bg-accent px-2 py-1.5 text-xs font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-50"
+        >
+          Apply to slide
+        </button>
+        <button
+          disabled={!themeId}
+          onClick={() => applyThemeToPresentation(presentationId, themeId)}
+          className="flex-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-foreground transition hover:bg-surface-hover disabled:opacity-50"
+        >
+          Apply to all
+        </button>
+      </div>
+      {saving ? (
+        <div className="flex items-center gap-1">
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && name.trim()) {
+                saveSlideAsTheme(presentationId, slide.id, name.trim());
+                setSaving(false); setName("");
+              }
+              if (e.key === "Escape") { setSaving(false); setName(""); }
+            }}
+            placeholder="Theme name…"
+            className="min-w-0 flex-1 rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+          <button
+            disabled={!name.trim()}
+            onClick={() => {
+              saveSlideAsTheme(presentationId, slide.id, name.trim());
+              setSaving(false); setName("");
+            }}
+            className="shrink-0 rounded-lg bg-accent px-2 py-1 text-xs font-medium text-accent-foreground disabled:opacity-50"
+          >
+            Save
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setSaving(true)}
+          className="rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground transition hover:bg-surface-hover"
+        >
+          Save this slide's look as a theme
+        </button>
+      )}
+      <span className="text-[10px] text-muted-foreground">
+        Reskins fonts, colors, background — never your layout.
+      </span>
+    </div>
+  );
+}
+
 export function Inspector({
   presentationId,
   slide,
+  width = 256,
 }: {
   presentationId: string;
   slide: Slide;
+  width?: number;
 }) {
   const selectedElement = useEngineStore((s) => s.selectedElement);
   const mutateSlide = useEngineStore((s) => s.mutateSlide);
@@ -131,7 +228,8 @@ export function Inspector({
   if (!selectedElement) {
     // slide-level properties
     return (
-      <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
+      <div className="flex shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3"
+        style={{ width }}>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Slide
         </h3>
@@ -191,6 +289,9 @@ export function Inspector({
             className="w-full resize-y rounded border border-border bg-surface-elevated px-1.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
           />
         </Row>
+        <div className="border-t border-border pt-2">
+          <ThemeSection presentationId={presentationId} slide={slide} />
+        </div>
         <h3 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Elements
         </h3>
@@ -246,7 +347,8 @@ export function Inspector({
               ? "Logo"
               : "Text box";
     return (
-      <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
+      <div className="flex shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3"
+        style={{ width }}>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
         </h3>
@@ -348,7 +450,8 @@ export function Inspector({
 
   const label = key.charAt(0).toUpperCase() + key.slice(1);
   return (
-    <div className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3">
+    <div className="flex shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-3"
+        style={{ width }}>
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </h3>

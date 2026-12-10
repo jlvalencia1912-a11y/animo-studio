@@ -157,7 +157,7 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 - G1. `?stage=true` window: current content, next slide, countdown, clock, notes
 - G2. Layout editor: reposition/resize elements, save layout presets
 
-## Milestone H — Themes & design system `[ ]`
+## Milestone H — Themes & design system `[done pending user test]`
 - H1. Theme = named bundle of fonts/colors/backgrounds/effects applicable to slides
 - H2. Template presentations; workspace panel resizing; polish (Apple-inspired dark/light)
 
@@ -171,6 +171,21 @@ The old `appMode` player/timer switch is retired once Present+Media modules cove
 
 # 4. EXECUTION LOG
 (newest first — what was done, what tested, what's next)
+
+- 2026-12-14 — **Milestone H [done pending user test]**. H1: `Theme` model (fonts +
+  colors + background + shadow, deliberately NO sizes/positions — applying a theme
+  reskins without ever breaking layout). Five built-ins in the congregation's own
+  vocabulary (Sabbath Service, Family Night, Bible Study, High Contrast, Evening
+  Vespers) using real background assets + font stacks from the timer font list.
+  Built-ins are code — persisted custom themes merge underneath them on rehydration.
+  Slide inspector Theme section: picker, Apply-to-slide / Apply-to-all (records
+  `presentation.themeId`), save-slide-look-as-theme, delete for customs. Scripture
+  objects re-sync through `applyBiblePatch` inside the reskin so verse/reference
+  can never diverge. H2: template presentations — New presentation button now opens
+  a picker (Blank / Sabbath Service / Family Night / Bible Study) producing starter
+  decks with the matching theme pre-applied. Workspace panel resizing: inspector
+  width (200–480) and slide-strip height (96–320) drag handles, persisted in
+  localStorage via `usePanelSize`.
 
 - 2026-12-07 — **Milestone F [done pending user test]**. Bible & Songs modules live in
   the module rail. F1: Bible module — book/chapter/verses lookup with translation picker

@@ -6,6 +6,9 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { Presentation, Slide, Song } from "./types";
 import { uid } from "./types";
 import { blankPresentation, presentationFromPreset, readTimerPresets } from "./migrate";
+import { BUILTIN_THEMES, applyThemeToSlide as reskinSlide, themeFromSlide } from "./themes";
+import { presentationFromTemplate } from "./templates";
+import type { Theme } from "./types";
 import { blankSong } from "./content";
 import type { TimerMode } from "../timer/types";
 import {
@@ -111,8 +114,28 @@ interface EngineState {
    *  presentation context — the songs module's direct send-to-audience. */
   sendAdhocSlideLive: (slide: Slide) => void;
 
+  // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
+  themes: Theme[];
+  /** Built-in theme ids the user chose to remove — persisted so the
+   *  rehydration merge can keep them out. */
+  hiddenBuiltinThemeIds: string[];
+  createTheme: (name?: string) => string;
+  renameTheme: (id: string, name: string) => void;
+  /** Remove a theme from the picker. Custom themes are deleted outright;
+   *  built-ins are hidden persistently (they're code and would otherwise
+   *  re-seed on every launch). */
+  deleteTheme: (id: string) => void;
+  /** Capture the look of a slide as a new reusable theme. */
+  saveSlideAsTheme: (presentationId: string, slideId: string, name: string) => string | null;
+  /** Reskin one slide. Fonts/colors/background/shadow only — never layout. */
+  applyTheme: (presentationId: string, slideId: string, themeId: string) => void;
+  /** Reskin every slide in a presentation and record the choice on it. */
+  applyThemeToPresentation: (presentationId: string, themeId: string) => void;
+
   // Presentation CRUD
   createPresentation: (name?: string) => string;
+  /** Create a starter deck from a built-in service template. */
+  createFromTemplate: (templateId: string) => string;
   duplicatePresentation: (id: string) => string | null;
   renamePresentation: (id: string, name: string) => void;
   deletePresentation: (id: string) => void;
@@ -194,6 +217,16 @@ export const useEngineStore = create<EngineState>()(
 
       createPresentation: (name) => {
         const p = blankPresentation(name);
+        set((s) => ({
+          presentations: [...s.presentations, p],
+          activePresentationId: p.id,
+          selectedSlideId: p.slides[0]?.id ?? null,
+        }));
+        return p.id;
+      },
+
+      createFromTemplate: (templateId) => {
+        const p = presentationFromTemplate(templateId);
         set((s) => ({
           presentations: [...s.presentations, p],
           activePresentationId: p.id,
@@ -776,6 +809,8 @@ export const useEngineStore = create<EngineState>()(
 
       // --- Milestone F implementations ---
       songs: [],
+      themes: BUILTIN_THEMES,
+      hiddenBuiltinThemeIds: [],
 
       createSong: (title) => {
         const song = blankSong(title);
@@ -791,6 +826,75 @@ export const useEngineStore = create<EngineState>()(
         })),
 
       deleteSong: (id) => set((s) => ({ songs: s.songs.filter((song) => song.id !== id) })),
+
+      createTheme: (name) => {
+        const theme: Theme = {
+          id: uid(),
+          name: name || "New Theme",
+          background: { type: "solid", value: "#000000", brightness: 1, blur: 0, opacity: 1, visible: true },
+          title: { fontFamily: "Inter", color: "#ffffff" },
+          body: { fontFamily: "Inter", color: "#ffffff" },
+          accent: { fontFamily: "Inter", color: "#ffffff" },
+          shadow: { enabled: false, color: "#000000", blur: 0, x: 0, y: 0 },
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        set((s) => ({ themes: [...s.themes, theme] }));
+        return theme.id;
+      },
+      renameTheme: (id, name) =>
+        set((s) => ({
+          themes: s.themes.map((t) => (t.id === id ? { ...t, name, updatedAt: Date.now() } : t)),
+        })),
+      deleteTheme: (id) =>
+        set((s) => {
+          const theme = s.themes.find((t) => t.id === id);
+          if (!theme) return s;
+          if (theme.builtin) {
+            return {
+              themes: s.themes.filter((t) => t.id !== id),
+              hiddenBuiltinThemeIds: s.hiddenBuiltinThemeIds.includes(id)
+                ? s.hiddenBuiltinThemeIds
+                : [...s.hiddenBuiltinThemeIds, id],
+            };
+          }
+          return { themes: s.themes.filter((t) => t.id !== id) };
+        }),
+      saveSlideAsTheme: (presentationId, slideId, name) => {
+        const pres = get().presentations.find((p) => p.id === presentationId);
+        const slide = pres?.slides.find((sl) => sl.id === slideId);
+        if (!slide) return null;
+        const theme = themeFromSlide(slide, name || "New Theme");
+        set((s) => ({ themes: [...s.themes, theme] }));
+        return theme.id;
+      },
+      applyTheme: (presentationId, slideId, themeId) => {
+        const theme = get().themes.find((t) => t.id === themeId);
+        if (!theme) return;
+        set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
+          presentations: patchPresentation(s.presentations, presentationId, (p) => ({
+            ...p,
+            slides: p.slides.map((sl) =>
+              sl.id === slideId ? ({ ...sl, ...reskinSlide(sl, theme) } as Slide) : sl,
+            ),
+          })),
+        }));
+      },
+      applyThemeToPresentation: (presentationId, themeId) => {
+        const theme = get().themes.find((t) => t.id === themeId);
+        if (!theme) return;
+        set((s) => ({
+          past: [...s.past.slice(-49), s.presentations],
+          future: [],
+          presentations: patchPresentation(s.presentations, presentationId, (p) => ({
+            ...p,
+            themeId,
+            slides: p.slides.map((sl) => ({ ...sl, ...reskinSlide(sl, theme) } as Slide)),
+          })),
+        }));
+      },
 
       insertSlides: (presentationId, newSlides, afterSlideId) => {
         if (!newSlides.length) return;
@@ -836,8 +940,20 @@ export const useEngineStore = create<EngineState>()(
         selectedSlideId: s.selectedSlideId,
         seeded: s.seeded,
         songs: s.songs,
+        themes: s.themes.filter((t) => !t.builtin),
+        hiddenBuiltinThemeIds: s.hiddenBuiltinThemeIds,
       }),
       version: 1,
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as { themes?: Theme[] };
+        const merged = { ...current, ...p } as typeof current;
+        const hidden = new Set((p as { hiddenBuiltinThemeIds?: string[] }).hiddenBuiltinThemeIds ?? []);
+        merged.themes = [
+          ...BUILTIN_THEMES.filter((t) => !hidden.has(t.id)),
+          ...(p.themes ?? []).filter((t) => !t.builtin),
+        ];
+        return merged;
+      },
       migrate: (persisted, version) => {
         const state = persisted as {
           presentations?: { slides?: { clock?: { showSeconds?: boolean } }[] }[];

@@ -61,6 +61,25 @@ export interface Presentation {
   themeId?: string;
 }
 
+/** A theme is a named reskin: fonts + colors + background + shadow. It
+ *  deliberately carries NO sizes or positions — applying a theme changes how
+ *  slides look, never how they are laid out. */
+export interface Theme {
+  id: string;
+  name: string;
+  builtin?: boolean;
+  background: BackgroundConfig;
+  /** Title element. */
+  title: { fontFamily: string; color: string };
+  /** Body text: message, scripture verse, song lyrics, plain text boxes. */
+  body: { fontFamily: string; color: string };
+  /** Accent text: timer, clock, scripture reference line. */
+  accent: { fontFamily: string; color: string };
+  shadow: { enabled: boolean; color: string; blur: number; x: number; y: number };
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** A service/event plan mixing presentations and loose media — comes in a
  *  later milestone; type defined now so the model is stable. */
 export interface ServicePlaylist {

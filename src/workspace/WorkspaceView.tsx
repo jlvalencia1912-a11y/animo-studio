@@ -5,6 +5,7 @@ import { TopToolbar } from "./TopToolbar";
 import { SlideCanvas } from "./SlideCanvas";
 import { Inspector } from "./Inspector";
 import { SlideStrip } from "./SlideStrip";
+import { usePanelSize } from "./usePanelSize";
 import { useLiveBroadcast } from "./useLiveBroadcast";
 import { applyBiblePatch } from "../engine/bibleScene";
 import { BIBLE_VERSE_OBJECT_ID, BIBLE_REFERENCE_OBJECT_ID } from "../timer/types";
@@ -116,6 +117,9 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo, copySlide, pasteSlide, presentation]);
 
+  const inspectorPanel = usePanelSize("inspector-width", 256, 200, 480);
+  const stripPanel = usePanelSize("strip-height", 128, 96, 320);
+
   if (!slide) return null;
 
   return (
@@ -128,9 +132,19 @@ export function WorkspaceView({ presentation }: { presentation: Presentation }) 
       <div className="flex min-h-0 flex-1">
         {mediaOpen && <MediaDrawer onClose={() => setMediaOpen(false)} />}
         <SlideCanvas presentationId={presentation.id} slide={slide} />
-        <Inspector presentationId={presentation.id} slide={slide} />
+        <div
+          {...inspectorPanel.handleProps("x", -1)}
+          className="w-1 shrink-0 cursor-col-resize bg-transparent transition hover:bg-accent/40"
+          title="Drag to resize inspector"
+        />
+        <Inspector presentationId={presentation.id} slide={slide} width={inspectorPanel.size} />
       </div>
-      <SlideStrip presentation={presentation} />
+      <div
+        {...stripPanel.handleProps("y", -1)}
+        className="h-1 shrink-0 cursor-row-resize bg-transparent transition hover:bg-accent/40"
+        title="Drag to resize slide strip"
+      />
+      <SlideStrip presentation={presentation} height={stripPanel.size} />
     </div>
   );
 }

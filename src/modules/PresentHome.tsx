@@ -20,6 +20,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { useEngineStore } from "../engine/store";
+import { PRESENTATION_TEMPLATES } from "../engine/templates";
 import { WorkspaceView } from "../workspace/WorkspaceView";
 import type { Presentation, SlideKind } from "../engine/types";
 
@@ -44,6 +45,7 @@ export function PresentHome() {
     activePresentationId,
     setActivePresentation,
     createPresentation,
+    createFromTemplate,
     duplicatePresentation,
     renamePresentation,
     deletePresentation,
@@ -56,6 +58,7 @@ export function PresentHome() {
   } = useEngineStore();
 
   const [search, setSearch] = useState("");
+  const [tplOpen, setTplOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -95,12 +98,38 @@ export function PresentHome() {
       {/* Library column */}
       <div className="flex w-72 shrink-0 flex-col border-r border-border bg-surface">
         <div className="flex items-center gap-2 border-b border-border p-3">
-          <button
-            onClick={() => createPresentation()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground transition hover:opacity-90"
-          >
-            <Plus className="h-3.5 w-3.5" /> New presentation
-          </button>
+          <div className="relative flex-1">
+            <button
+              onClick={() => setTplOpen((v) => !v)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground transition hover:opacity-90"
+            >
+              <Plus className="h-3.5 w-3.5" /> New presentation
+            </button>
+            {tplOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setTplOpen(false)} />
+                <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-xl">
+                  <button
+                    onClick={() => { createPresentation(); setTplOpen(false); }}
+                    className="flex w-full flex-col gap-0.5 px-3 py-2 text-left transition hover:bg-surface-hover"
+                  >
+                    <span className="text-xs font-medium text-foreground">Blank</span>
+                    <span className="text-[10px] text-muted-foreground">Start from an empty slide</span>
+                  </button>
+                  {PRESENTATION_TEMPLATES.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => { createFromTemplate(t.id); setTplOpen(false); }}
+                      className="flex w-full flex-col gap-0.5 border-t border-border px-3 py-2 text-left transition hover:bg-surface-hover"
+                    >
+                      <span className="text-xs font-medium text-foreground">{t.name}</span>
+                      <span className="text-[10px] text-muted-foreground">{t.description}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <button
             title="Import presentation file"
             onClick={() => fileRef.current?.click()}

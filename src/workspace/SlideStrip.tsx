@@ -21,7 +21,7 @@ interface StripDrag {
 /** Bottom slide strip: live-rendered thumbnails, click to select,
  *  drag horizontally to reorder (pointer-based — HTML5 drag-and-drop is
  *  unreliable inside a Tauri webview with OS file-drop enabled). */
-export function SlideStrip({ presentation }: { presentation: Presentation }) {
+export function SlideStrip({ presentation, height = 128 }: { presentation: Presentation; height?: number }) {
   const {
     selectedSlideId,
     setSelectedSlide,
@@ -103,7 +103,7 @@ export function SlideStrip({ presentation }: { presentation: Presentation }) {
   }, [drag != null, presentation.id, presentation.slides.length, reorderSlides]);
 
   return (
-    <div className="flex h-32 w-full min-w-0 shrink-0 flex-col overflow-hidden border-t border-border bg-surface select-none">
+    <div className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden border-t border-border bg-surface select-none" style={{ height }}>
       <div className="flex items-center gap-1 border-b border-border px-2 py-1">
         <span className="mr-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Slides
