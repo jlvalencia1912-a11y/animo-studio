@@ -8,6 +8,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { readDir } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
 import { importProBytes } from "../engine/songImport";
+import { ensureAudienceWindow } from "../workspace/outputWindow";
 import type { Song } from "../engine/types";
 
 const inputCls =
@@ -270,7 +271,10 @@ export function SongsModule() {
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
-              onClick={() => sendSongLive(songSlides(song), song.id)}
+              onClick={() => {
+                ensureAudienceWindow();
+                sendSongLive(songSlides(song), song.id);
+              }}
               disabled={!usableSlides}
               title="Send the whole song live — title first, then walk the lines with the remote"
               className="flex items-center gap-2 rounded-lg bg-danger/80 px-3 py-2 text-xs font-medium text-white transition hover:bg-danger disabled:opacity-50"

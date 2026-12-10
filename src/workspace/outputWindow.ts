@@ -18,6 +18,19 @@ export async function isAudienceWindowOpen(): Promise<boolean> {
   }
 }
 
+/** Open the audience window only if it isn't already open — used when
+ *  content is sent live from outside the workspace (Songs module), so the
+ *  output appears instead of silently updating an invisible state. */
+export async function ensureAudienceWindow(): Promise<void> {
+  try {
+    const existing = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
+    if (existing) return;
+  } catch {
+    // fall through and open
+  }
+  await openAudienceWindow().catch(() => {});
+}
+
 export async function openAudienceWindow(): Promise<WebviewWindow | null> {
   try {
     const existing = await WebviewWindow.getByLabel(AUDIENCE_LABEL);
