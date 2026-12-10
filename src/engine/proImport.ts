@@ -117,7 +117,11 @@ function cueGroups(data: Uint8Array): { name: string; uuids: string[] }[] {
 /** Pull the display text out of one RTF stream: the payload after the final
  *  \cbN color control, with RTF line breaks and unicode escapes decoded. */
 function rtfPayload(rtf: string): string {
-  const matches = [...rtf.matchAll(/\\cb(\d)\s?/g)];
+  // Two variants in the wild: the older export marks the text color with
+  // \cbN and the newer one strokes text with \strokecN — the payload
+  // follows the last such control in both. Newer files have no \cb at all.
+  let matches = [...rtf.matchAll(/\\cb(\d)\s?/g)];
+  if (!matches.length) matches = [...rtf.matchAll(/\\strokec(\d+)\s/g)];
   if (!matches.length) return "";
   let tail = rtf.slice(matches[matches.length - 1].index! + matches[matches.length - 1][0].length);
   tail = tail.trim();

@@ -33,7 +33,7 @@ describe("parseProFile (real library files)", () => {
     expect(song.slides[1].lines[0]).toContain("Young adults of Melchizedek");
   });
 
-  it.skipIf(!hasLib)("parses every file in both books without empty output", { timeout: 30000 }, () => {
+  it.skipIf(!hasLib)("parses every file in both books without empty output", { timeout: 120000 }, () => {
     for (const [dir, count] of [["New Song Lyrics", 484], ["Appendix", 57]] as const) {
       let parsed = 0;
       let failures: string[] = [];

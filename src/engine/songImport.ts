@@ -20,13 +20,24 @@ export function proSongToSong(
   book?: "new-song" | "appendix",
 ): Song {
   const now = Date.now();
+  // Newer-format exports label every cue group "Title" — but only the first
+  // section IS the title. Extras would all render in green title styling, so
+  // demote them to plain line labels.
+  let titleSeen = false;
   const sections = pro.slides
     .filter((s) => s.lines.length > 0)
-    .map((s) => ({
-      id: uid(),
-      label: s.group,
-      text: s.lines.join("\n"),
-    }));
+    .map((s, i) => {
+      let label = s.group;
+      if (/^title$/i.test(label.trim())) {
+        if (titleSeen) label = `Line ${i}`;
+        titleSeen = true;
+      }
+      return {
+        id: uid(),
+        label,
+        text: s.lines.join("\n"),
+      };
+    });
   return {
     id: uid(),
     title: pro.title,

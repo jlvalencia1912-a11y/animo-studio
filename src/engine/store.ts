@@ -859,7 +859,34 @@ export const useEngineStore = create<EngineState>()(
 
       importSongs: (songs) => {
         if (!songs.length) return 0;
-        set((s) => ({ songs: [...s.songs, ...songs] }));
+        // Hymn-book songs carry a stable identity (book + number) from their
+        // source files, so re-importing a folder REPLACES those entries
+        // instead of duplicating them — e.g. after a parser improvement
+        // fixes previously skipped files. Numberless songs always append.
+        set((s) => {
+          const keyOf = (song: Song) =>
+            song.number != null ? `${song.book ?? "new-song"}:${song.number}` : null;
+          const incoming = new Map<string, Song>();
+          const appending: Song[] = [];
+          for (const song of songs) {
+            const key = keyOf(song);
+            if (key) incoming.set(key, song);
+            else appending.push(song);
+          }
+          const replaced = new Set<string>();
+          const merged = s.songs.map((existing) => {
+            const key = keyOf(existing);
+            if (key && incoming.has(key)) {
+              replaced.add(key);
+              return incoming.get(key)!;
+            }
+            return existing;
+          });
+          for (const [key, song] of incoming) {
+            if (!replaced.has(key)) merged.push(song);
+          }
+          return { songs: [...merged, ...appending] };
+        });
         return songs.length;
       },
       updateSong: (id, fn) =>
