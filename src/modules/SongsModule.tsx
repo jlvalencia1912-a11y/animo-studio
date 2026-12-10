@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
-import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, ArrowRight, MonitorPlay } from "lucide-react";
+import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, ArrowRight, MonitorPlay, Image as ImageIcon, X } from "lucide-react";
 import { useAppStore } from "../store";
 import { useEngineStore } from "../engine/store";
 import { songSlides, songSlideForSection } from "../engine/content";
 import { uid } from "../engine/types";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readDir } from "@tauri-apps/plugin-fs";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
+import type { BackgroundConfig } from "../timer/types";
 import { importProBytes } from "../engine/songImport";
 import { ensureAudienceWindow } from "../workspace/outputWindow";
 import type { Song } from "../engine/types";
@@ -21,6 +23,91 @@ function nextSectionLabel(song: Song): string {
     .map((n) => parseInt(n, 10));
   const next = verseNums.length ? Math.max(...verseNums) + 1 : song.sections.length + 1;
   return `Verse ${next}`;
+}
+
+function imageBackground(image: string): BackgroundConfig {
+  return { type: "image", value: image, brightness: 1, blur: 0, opacity: 1, visible: true };
+}
+
+/** Popover picker for the song's lyric background: the bundled library,
+ *  custom image or video files, plain black, or back to default. */
+function BackgroundPicker({
+  value,
+  onChange,
+  onClose,
+}: {
+  value?: BackgroundConfig;
+  onChange: (bg?: BackgroundConfig) => void;
+  onClose: () => void;
+}) {
+  const pickFile = async (kind: "image" | "video") => {
+    const picked = await open({
+      multiple: false,
+      filters: [
+        kind === "image"
+          ? { name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }
+          : { name: "Videos", extensions: ["mp4", "mov", "webm", "m4v"] },
+      ],
+    });
+    if (typeof picked !== "string") return;
+    onChange({
+      type: kind,
+      value: convertFileSrc(picked),
+      brightness: 1,
+      blur: 0,
+      opacity: 1,
+      visible: true,
+    });
+    onClose();
+  };
+  return (
+    <div className="absolute right-0 top-full z-30 mt-1 w-80 rounded-xl border border-border bg-surface-elevated p-3 shadow-2xl">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-xs font-semibold">Lyric background</span>
+        <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-surface-hover">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <div className="mb-2 flex gap-1.5">
+        <button
+          onClick={() => { onChange(undefined); onClose(); }}
+          className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] transition ${!value ? "border-accent text-accent" : "border-border text-muted-foreground hover:bg-surface-hover"}`}
+        >
+          Default
+        </button>
+        <button
+          onClick={() => { onChange({ type: "solid", value: "#000000", brightness: 1, blur: 0, opacity: 1, visible: true }); onClose(); }}
+          className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] transition ${value?.type === "solid" ? "border-accent text-accent" : "border-border text-muted-foreground hover:bg-surface-hover"}`}
+        >
+          Black
+        </button>
+        <button
+          onClick={() => pickFile("image")}
+          className="flex-1 rounded-lg border border-border px-2 py-1.5 text-[11px] text-muted-foreground transition hover:bg-surface-hover"
+        >
+          Image…
+        </button>
+        <button
+          onClick={() => pickFile("video")}
+          className="flex-1 rounded-lg border border-border px-2 py-1.5 text-[11px] text-muted-foreground transition hover:bg-surface-hover"
+        >
+          Video…
+        </button>
+      </div>
+      <div className="grid max-h-48 grid-cols-3 gap-1.5 overflow-y-auto">
+        {PRESET_BACKGROUNDS.map((bg) => (
+          <button
+            key={bg.id}
+            onClick={() => { onChange(imageBackground(bg.image)); onClose(); }}
+            title={bg.name}
+            className={`overflow-hidden rounded-lg border-2 transition ${value?.type === "image" && value.value === bg.image ? "border-accent" : "border-transparent hover:border-accent/50"}`}
+          >
+            <img src={bg.thumbnail} alt={bg.name} className="aspect-video w-full object-cover" draggable={false} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Songs module (Milestone F2): a persistent lyrics library. Songs are
@@ -49,6 +136,7 @@ export function SongsModule() {
   const [selectedId, setSelectedId] = useState<string | null>(songs[0]?.id ?? null);
   const [targetId, setTargetId] = useState<string>(activePresentationId ?? "");
   const [importing, setImporting] = useState(false);
+  const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [importReport, setImportReport] = useState<string | null>(null);
 
   const runImport = async (paths: string[]) => {
@@ -247,6 +335,27 @@ export function SongsModule() {
               className={`${inputCls} w-48`}
             />
             <div className="flex-1" />
+            <div className="relative">
+              <button
+                onClick={() => setBgPickerOpen((v) => !v)}
+                title="Choose the background behind this song's lyrics — library image, custom image or video"
+                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs transition ${
+                  song.background
+                    ? "border-accent/50 text-accent"
+                    : "border-border text-muted-foreground hover:bg-surface-hover"
+                }`}
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                Background
+              </button>
+              {bgPickerOpen && (
+                <BackgroundPicker
+                  value={song.background}
+                  onChange={(bg) => updateSong(song.id, () => ({ background: bg }))}
+                  onClose={() => setBgPickerOpen(false)}
+                />
+              )}
+            </div>
             <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className={inputCls} title="Target presentation">
               {!targetId && <option value="">Select deck…</option>}
               {presentations.map((p) => (

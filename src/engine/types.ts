@@ -114,6 +114,10 @@ export interface Song {
    *  songs the way the congregation calls them out ("New Song 132"). */
   number?: number;
   book?: "new-song" | "appendix";
+  /** Custom background behind the lyrics — image, video, color or gradient.
+   *  Overrides the default-scene background on every generated lyric slide;
+   *  undefined keeps the standard look. */
+  background?: import("../timer/types").BackgroundConfig;
   sections: SongSection[];
   createdAt: number;
   updatedAt: number;

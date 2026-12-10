@@ -240,6 +240,7 @@ function badgeTextObjects(number: number, book: "new-song" | "appendix"): TextBo
 export function songSlideForSection(song: Song, section: SongSection): Slide {
   const slide = cleanSlide("song", `${song.title} — ${section.label}`);
   const isTitle = /^title$/i.test(section.label.trim());
+  if (song.background) slide.background = { ...song.background };
   slide.objects = [
     bannerImage(),
     lyricTextBox(section.text, isTitle),

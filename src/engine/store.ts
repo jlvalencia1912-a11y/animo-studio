@@ -215,6 +215,17 @@ function patchPresentation(
   return presentations.map((p) => (p.id === id ? touch(fn(p)) : p));
 }
 
+/** Navigation throttle: cheap clickers and key-repeat can fire several
+ *  keydowns per press, skipping every other line. 250ms kills the doubles
+ *  while still allowing fast intentional stepping (4 lines/sec). */
+let lastNavAt = 0;
+function navThrottled(): boolean {
+  const now = Date.now();
+  if (now - lastNavAt < 250) return true;
+  lastNavAt = now;
+  return false;
+}
+
 function cloneSlide(slide: Slide): Slide {
   return JSON.parse(JSON.stringify(slide)) as Slide;
 }
@@ -554,6 +565,7 @@ export const useEngineStore = create<EngineState>()(
 
       liveNext: () =>
         set((st) => {
+          if (navThrottled()) return st;
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
             // One step PAST the last line fades everything out — banner,
             // badge and lyrics dim away together, ending the song cleanly.
@@ -602,6 +614,7 @@ export const useEngineStore = create<EngineState>()(
 
       livePrev: () =>
         set((st) => {
+          if (navThrottled()) return st;
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
             const len = st.live.adhocSlides.length;
             // From the faded-out position one past the end, ← brings back
@@ -1031,6 +1044,13 @@ export const useEngineStore = create<EngineState>()(
 
       sendSongLive: (slides, songId) => {
         if (!slides.length) return;
+        // One shared id across the whole queue: the audience output keys its
+        // slide container by id, so stepping lines never remounts it — lines
+        // cut over instantly while the banner and badge hold steady. The
+        // fade still happens where it should: mounting the first slide (in)
+        // and clearing after the last line (out).
+        const queueId = uid();
+        const queue = slides.map((s) => ({ ...s, id: queueId }));
         set((st) => ({
           live: {
             ...st.live,
@@ -1040,8 +1060,8 @@ export const useEngineStore = create<EngineState>()(
             blackout: false,
             clearAll: false,
             mediaPlaying: null,
-            slide: cloneSlide(slides[0]),
-            adhocSlides: slides,
+            slide: cloneSlide(queue[0]),
+            adhocSlides: queue,
             adhocSongId: songId,
             timer: freshLiveTimer(),
             tick: st.live.tick + 1,
