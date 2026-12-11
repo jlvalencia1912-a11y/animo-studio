@@ -34,18 +34,13 @@ export function ZoomWindow() {
     return () => clearInterval(interval);
   }, []);
 
-  // fit a 16:9 stage inside the window, centered on black
+  // Fill the window edge-to-edge — NO letterboxing. This window exists to be
+  // a clean capture target, and black borders would end up in the Zoom feed.
+  // The composition relayouts responsively to whatever size it is given, so
+  // nothing stretches or distorts — only the aspect adapts.
   useEffect(() => {
     const update = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      let sw = w;
-      let sh = (sw * 9) / 16;
-      if (sh > h) {
-        sh = h;
-        sw = (sh * 16) / 9;
-      }
-      setStage({ width: sw, height: sh, x: (w - sw) / 2, y: (h - sh) / 2 });
+      setStage({ width: window.innerWidth, height: window.innerHeight, x: 0, y: 0 });
     };
     update();
     window.addEventListener("resize", update);
@@ -86,7 +81,7 @@ export function ZoomWindow() {
     : null;
 
   return (
-    <div ref={wrapRef} className="fixed inset-0 overflow-hidden bg-black">
+    <div ref={wrapRef} data-tauri-drag-region className="fixed inset-0 overflow-hidden bg-black">
       <div
         className="absolute"
         style={{ left: stage.x, top: stage.y, width: stage.width, height: stage.height }}

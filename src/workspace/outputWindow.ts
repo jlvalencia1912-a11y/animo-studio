@@ -249,7 +249,7 @@ export async function openZoomWindow(): Promise<WebviewWindow | null> {
       minHeight: 360,
       fullscreen: false,
       maximized: false,
-      decorations: true,
+      decorations: false,
       resizable: true,
       alwaysOnTop: false,
       skipTaskbar: false,
