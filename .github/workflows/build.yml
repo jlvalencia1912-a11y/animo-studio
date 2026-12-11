@@ -55,5 +55,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: "Animo Media Player v__VERSION__"
+          releaseName: "Animo Studio v__VERSION__"
           releaseDraft: true
