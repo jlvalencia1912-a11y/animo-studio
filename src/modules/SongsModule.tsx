@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, ArrowRight, MonitorPlay, Image as ImageIcon, X, Square } from "lucide-react";
-import { useAppStore } from "../store";
+import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, MonitorPlay, Image as ImageIcon, X, Square } from "lucide-react";
 import { useEngineStore } from "../engine/store";
-import { songSlides, songSlideForSection } from "../engine/content";
+import { songSlides } from "../engine/content";
 import { uid } from "../engine/types";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readDir } from "@tauri-apps/plugin-fs";
@@ -115,15 +114,10 @@ function BackgroundPicker({
  *  generates exactly one slide. Sections can also be sent straight to the
  *  audience output ad-hoc — the direct send-to-audience path. */
 export function SongsModule() {
-  const setModule = useAppStore((s) => s.setModule);
   const songs = useEngineStore((s) => s.songs);
   const createSong = useEngineStore((s) => s.createSong);
   const updateSong = useEngineStore((s) => s.updateSong);
   const deleteSong = useEngineStore((s) => s.deleteSong);
-  const presentations = useEngineStore((s) => s.presentations);
-  const activePresentationId = useEngineStore((s) => s.activePresentationId);
-  const insertSlides = useEngineStore((s) => s.insertSlides);
-  const setActivePresentation = useEngineStore((s) => s.setActivePresentation);
   const sendAdhocSlideLive = useEngineStore((s) => s.sendAdhocSlideLive);
   const importSongs = useEngineStore((s) => s.importSongs);
   const sendSongLive = useEngineStore((s) => s.sendSongLive);
@@ -142,7 +136,6 @@ export function SongsModule() {
     ? storedSelectedId
     : (songs[0]?.id ?? null);
   const setSelectedId = selectSong;
-  const [targetId, setTargetId] = useState<string>(activePresentationId ?? "");
   const [importing, setImporting] = useState(false);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [importReport, setImportReport] = useState<string | null>(null);
@@ -366,29 +359,6 @@ export function SongsModule() {
                 />
               )}
             </div>
-            <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className={inputCls} title="Target presentation">
-              {!targetId && <option value="">Select deck…</option>}
-              {presentations.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={() => {
-                if (!targetId) return;
-                const slides = songSlides(song);
-                if (!slides.length) return;
-                insertSlides(targetId, slides);
-                setActivePresentation(targetId);
-                setModule("present");
-              }}
-              disabled={!targetId || !usableSlides}
-              className="flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-50"
-            >
-              Add {usableSlides} slide{usableSlides === 1 ? "" : "s"}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
             <button
               onClick={() => {
                 // Drop focus from any input — arrow keys must reach the
