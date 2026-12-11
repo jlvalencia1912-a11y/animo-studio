@@ -1,43 +1,91 @@
-// Shared camera acquisition. A physical camera dislikes being opened several
-// times — and some refuse entirely — so within each window everyone who needs
-// the same device shares ONE MediaStream: the same stream object can feed any
-// number of video elements. Refcounted; the real acquisition ends only when
-// the last consumer lets go.
-const cache = new Map<string, { stream: MediaStream; refs: number }>();
-const pending = new Map<string, Promise<MediaStream>>();
+// Shared camera acquisition. Hardware facts measured on real devices:
+// FaceTime-style built-ins are effectively SINGLE-CONSUMER — a second
+// opener fails outright — so every consumer in a window must share one
+// stream. And overlapping getUserMedia calls (the camera dock opening all
+// devices at once) make flakier devices fail each other, so acquisitions
+// are SERIALIZED: one at a time, never concurrent.
+//
+// Refcounting is timing-proof: consumers are counted at acquire-call time,
+// not at promise resolution, so React StrictMode's mount/unmount doublet
+// can no longer lose a release or leak a stream.
+interface DeviceState {
+  refs: number;
+  stream: MediaStream | null;
+  promise: Promise<MediaStream> | null;
+  stopWhenReady: boolean;
+}
+
+const devices = new Map<string, DeviceState>();
+
+// Global acquisition queue — only one getUserMedia in flight at a time.
+let queue: Promise<unknown> = Promise.resolve();
+
+function openDevice(deviceId: string): Promise<MediaStream> {
+  const open = () =>
+    navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: deviceId } },
+      audio: false,
+    });
+  // Lazy — the open must not start until its turn in the queue arrives.
+  const run = () =>
+    open().catch((firstError) =>
+      // One retry after a beat — wireless continuity devices sometimes
+      // refuse a first attempt while warming up their radios.
+      new Promise<MediaStream>((resolve, reject) =>
+        setTimeout(() => open().then(resolve, reject), 1200),
+      ).catch(() => {
+        throw firstError;
+      }),
+    );
+  const result = queue.then(run, run);
+  // The chain continues even when this attempt fails — one bad device must
+  // never jam the queue for the others.
+  queue = result.catch(() => {});
+  return result;
+}
+
+function stateFor(deviceId: string): DeviceState {
+  let s = devices.get(deviceId);
+  if (!s) {
+    s = { refs: 0, stream: null, promise: null, stopWhenReady: false };
+    devices.set(deviceId, s);
+  }
+  return s;
+}
 
 export function acquireCamera(deviceId: string): Promise<MediaStream> {
-  const existing = cache.get(deviceId);
-  if (existing && existing.stream.active) {
-    existing.refs++;
-    return Promise.resolve(existing.stream);
+  const s = stateFor(deviceId);
+  s.refs++;
+  // A consumer arriving after a release-mid-flight cancels the teardown.
+  if (s.refs > 0) s.stopWhenReady = false;
+  if (s.stream && s.stream.active) return Promise.resolve(s.stream);
+  if (!s.promise) {
+    s.promise = openDevice(deviceId)
+      .then((stream) => {
+        if (s.stopWhenReady || s.refs <= 0) {
+          stream.getTracks().forEach((t) => t.stop());
+          throw new Error("acquisition superseded");
+        }
+        s.stream = stream;
+        return stream;
+      })
+      .finally(() => {
+        s.promise = null;
+      });
   }
-  const inflight = pending.get(deviceId);
-  if (inflight) {
-    return inflight.then((stream) => {
-      const entry = cache.get(deviceId);
-      if (entry) entry.refs++;
-      return stream;
-    });
-  }
-  const promise = navigator.mediaDevices
-    .getUserMedia({ video: { deviceId: { exact: deviceId } }, audio: false })
-    .then((stream) => {
-      cache.set(deviceId, { stream, refs: 1 });
-      pending.delete(deviceId);
-      return stream;
-    });
-  pending.set(deviceId, promise);
-  promise.catch(() => pending.delete(deviceId));
-  return promise;
+  return s.promise;
 }
 
 export function releaseCamera(deviceId: string): void {
-  const entry = cache.get(deviceId);
-  if (!entry) return;
-  entry.refs--;
-  if (entry.refs <= 0) {
-    entry.stream.getTracks().forEach((t) => t.stop());
-    cache.delete(deviceId);
+  const s = devices.get(deviceId);
+  if (!s) return;
+  s.refs--;
+  if (s.refs > 0) return;
+  if (s.stream) {
+    s.stream.getTracks().forEach((t) => t.stop());
+    s.stream = null;
+  } else if (s.promise) {
+    // Acquisition still in flight — stop it the moment it lands.
+    s.stopWhenReady = true;
   }
 }
