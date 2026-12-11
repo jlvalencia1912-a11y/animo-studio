@@ -7,6 +7,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Video, Image as ImageIcon, Camera, RefreshCw, X, ChevronDown } from "lucide-react";
 import { useEngineStore } from "../engine/store";
+import { acquireCamera, releaseCamera } from "../workspace/cameraStream";
 
 interface CamDevice {
   deviceId: string;
@@ -18,11 +19,10 @@ function CameraPreview({ deviceId }: { deviceId: string }) {
   useEffect(() => {
     let stream: MediaStream | null = null;
     let cancelled = false;
-    navigator.mediaDevices
-      .getUserMedia({ video: { deviceId: { exact: deviceId } }, audio: false })
+    acquireCamera(deviceId)
       .then((s) => {
         if (cancelled) {
-          s.getTracks().forEach((t) => t.stop());
+          releaseCamera(deviceId);
           return;
         }
         stream = s;
@@ -34,7 +34,7 @@ function CameraPreview({ deviceId }: { deviceId: string }) {
       .catch(() => {});
     return () => {
       cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      releaseCamera(deviceId);
     };
   }, [deviceId]);
   return <video ref={ref} muted playsInline className="h-full w-full object-cover" />;

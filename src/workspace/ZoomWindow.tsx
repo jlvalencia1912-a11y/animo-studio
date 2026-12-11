@@ -10,7 +10,7 @@
 //                 don't concern the zoom composition never restart anything
 //                 here, because every layer keys off its own identity.
 import { useEffect, useRef, useState } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { onLiveState, notifyAudienceReady, emitAudienceNav, type LivePayload } from "./liveSync";
 import { OutputComposition } from "./OutputComposition";
 
@@ -34,13 +34,25 @@ export function ZoomWindow() {
     return () => clearInterval(interval);
   }, []);
 
-  // Fill the window edge-to-edge — NO letterboxing. This window exists to be
-  // a clean capture target, and black borders would end up in the Zoom feed.
-  // The composition relayouts responsively to whatever size it is given, so
-  // nothing stretches or distorts — only the aspect adapts.
+  // Fill the window edge-to-edge — no letterboxing — AND hold the window
+  // itself to 16:9: resizing any edge corrects the height so the output is
+  // always exactly broadcast ratio. Guarded against the feedback loop the
+  // correction itself would otherwise cause.
   useEffect(() => {
+    let correcting = false;
     const update = () => {
       setStage({ width: window.innerWidth, height: window.innerHeight, x: 0, y: 0 });
+      if (correcting) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const idealH = Math.round((w * 9) / 16);
+      if (Math.abs(h - idealH) > 4) {
+        correcting = true;
+        getCurrentWindow()
+          .setSize(new LogicalSize(w, idealH))
+          .catch(() => {})
+          .finally(() => setTimeout(() => { correcting = false; }, 200));
+      }
     };
     update();
     window.addEventListener("resize", update);
@@ -81,7 +93,13 @@ export function ZoomWindow() {
     : null;
 
   return (
-    <div ref={wrapRef} data-tauri-drag-region className="fixed inset-0 overflow-hidden bg-black">
+    <div
+      ref={wrapRef}
+      className="fixed inset-0 overflow-hidden bg-black"
+      onPointerDown={(e) => {
+        if (e.button === 0) getCurrentWindow().startDragging().catch(() => {});
+      }}
+    >
       <div
         className="absolute"
         style={{ left: stage.x, top: stage.y, width: stage.width, height: stage.height }}

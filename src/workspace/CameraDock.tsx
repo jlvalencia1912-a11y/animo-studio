@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Camera, RefreshCw } from "lucide-react";
 import { CameraVideo } from "../timer/components/Canvas/CameraVideo";
 import { useEngineStore } from "../engine/store";
+import { acquireCamera, releaseCamera } from "../workspace/cameraStream";
 
 interface CamDevice {
   deviceId: string;

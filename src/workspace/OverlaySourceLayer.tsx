@@ -5,6 +5,7 @@
 // slides change underneath.
 import { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { acquireCamera, releaseCamera } from "./cameraStream";
 
 export interface OverlaySource {
   kind: "video" | "image" | "camera";
@@ -18,17 +19,14 @@ function CameraFeed({ deviceId }: { deviceId: string }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let stream: MediaStream | null = null;
     let cancelled = false;
     setFailed(false);
-    navigator.mediaDevices
-      .getUserMedia({ video: { deviceId: { exact: deviceId } }, audio: false })
+    acquireCamera(deviceId)
       .then((s) => {
         if (cancelled) {
-          s.getTracks().forEach((t) => t.stop());
+          releaseCamera(deviceId);
           return;
         }
-        stream = s;
         if (videoRef.current) {
           videoRef.current.srcObject = s;
           videoRef.current.play().catch(() => {});
@@ -40,7 +38,7 @@ function CameraFeed({ deviceId }: { deviceId: string }) {
       .catch(() => setFailed(true));
     return () => {
       cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      releaseCamera(deviceId);
     };
   }, [deviceId]);
 

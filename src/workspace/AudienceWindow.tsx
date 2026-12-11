@@ -66,8 +66,10 @@ export function AudienceWindow() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Hide the cursor only while fullscreen (a real output). Windowed = normal
-  // pointer so the operator can resize/move it on a single screen.
+  // Cursor discipline for a real output: in fullscreen the pointer hides
+  // after a couple of idle seconds — but ALWAYS reappears the moment the
+  // mouse moves. Windowed = normal cursor throughout.
+  const [cursorHidden, setCursorHidden] = useState(false);
   useEffect(() => {
     const check = () => {
       getCurrentWindow()
@@ -80,12 +82,31 @@ export function AudienceWindow() {
     return () => clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    if (!isFullscreen) {
+      setCursorHidden(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      setCursorHidden(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setCursorHidden(true), 2500);
+    };
+    wake();
+    window.addEventListener("mousemove", wake);
+    return () => {
+      window.removeEventListener("mousemove", wake);
+      clearTimeout(timer);
+    };
+  }, [isFullscreen]);
+
 
   return (
     <div
       ref={wrapRef}
       className="fixed inset-0 overflow-hidden bg-black"
-      style={{ cursor: isFullscreen ? "none" : "default" }}
+      style={{ cursor: cursorHidden ? "none" : "default" }}
     >
       <div
         className="absolute"
