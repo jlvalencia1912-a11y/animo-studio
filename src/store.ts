@@ -121,8 +121,8 @@ interface AppState {
   // UI
   /** Active module in the unified shell. "present" is the default landing;
    *  more modules (themes/stage) arrive in later milestones. */
-  module: "present" | "media" | "timer" | "songs";
-  setModule: (m: "present" | "media" | "timer" | "songs") => void;
+  module: "present" | "media" | "timer" | "songs" | "outputs";
+  setModule: (m: "present" | "media" | "timer" | "songs" | "outputs") => void;
   remote: RemoteConfig;
   setRemoteMode: (mode: RemoteMode) => void;
   setRemoteKeys: (action: "next" | "prev" | "hide", keys: RemoteKey[]) => void;

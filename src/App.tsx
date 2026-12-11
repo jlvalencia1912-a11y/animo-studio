@@ -26,6 +26,7 @@ import TimerApp from "./timer/TimerApp";
 import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
 import { SongsModule } from "./modules/SongsModule";
+import { OutputsModule } from "./modules/OutputsModule";
 import { useEngineStore } from "./engine/store";
 import { useLiveBroadcast } from "./workspace/useLiveBroadcast";
 import { onAudienceNav } from "./workspace/liveSync";
@@ -353,6 +354,8 @@ export function App() {
           <PresentHome />
         ) : module === "songs" ? (
           <SongsModule />
+        ) : module === "outputs" ? (
+          <OutputsModule />
         ) : (
           <>
             <Sidebar />

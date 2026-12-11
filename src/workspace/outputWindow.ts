@@ -200,3 +200,94 @@ export async function closeStageWindow(): Promise<void> {
     // ignore
   }
 }
+
+
+const ZOOM_LABEL = "zoom";
+
+/** Open the Zoom output window if it isn't already open. */
+export async function ensureZoomWindow(): Promise<void> {
+  try {
+    const existing = await WebviewWindow.getByLabel(ZOOM_LABEL);
+    if (existing) return;
+  } catch {
+    // fall through and open
+  }
+  await openZoomWindow().catch(() => {});
+}
+
+export async function isZoomWindowOpen(): Promise<boolean> {
+  try {
+    return (await WebviewWindow.getByLabel(ZOOM_LABEL)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The Zoom output window — deliberately ordinary-looking (decorated,
+ *  resizable, a normal window in every way) because its whole job in this
+ *  stage is to be a clean capture target: Zoom's window sharing picks it up
+ *  by title, and nothing about it may look or behave specially. When the
+ *  native virtual camera lands, this same composition feeds it instead. */
+export async function openZoomWindow(): Promise<WebviewWindow | null> {
+  try {
+    const existing = await WebviewWindow.getByLabel(ZOOM_LABEL);
+    if (existing) {
+      try {
+        await existing.close();
+      } catch {
+        // ignore
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+
+    const win = new WebviewWindow(ZOOM_LABEL, {
+      url: new URL("?zoom=true", window.location.href).toString(),
+      title: "Animo Studio – Zoom Output",
+      width: 1280,
+      height: 720,
+      minWidth: 640,
+      minHeight: 360,
+      fullscreen: false,
+      maximized: false,
+      decorations: true,
+      resizable: true,
+      alwaysOnTop: false,
+      skipTaskbar: false,
+      visible: false,
+      center: true,
+    });
+
+    await Promise.race([
+      new Promise<void>((resolve, reject) => {
+        win.once("tauri://created", async () => {
+          try {
+            await win.unminimize();
+            await win.show();
+          } catch (err) {
+            reject(err);
+            return;
+          }
+          resolve();
+        });
+        win.once("tauri://error", (e) => {
+          reject(new Error(String(e.payload)));
+        });
+      }),
+      new Promise<void>((_, reject) =>
+        setTimeout(() => reject(new Error("zoom window creation timed out")), 10000),
+      ),
+    ]);
+    return win;
+  } catch {
+    return null;
+  }
+}
+
+export async function closeZoomWindow(): Promise<void> {
+  try {
+    const existing = await WebviewWindow.getByLabel(ZOOM_LABEL);
+    if (existing) await existing.close();
+  } catch {
+    // already gone
+  }
+}

@@ -11,6 +11,7 @@ const CHANNEL = "animo:live-state";
 const READY = "animo:audience-ready";
 const LABEL = "audience";
 const STAGE_LABEL = "stage";
+const ZOOM_LABEL = "zoom";
 
 export interface LivePayload {
   isLive: boolean;
@@ -50,13 +51,21 @@ export interface LivePayload {
   } | null;
   /** The lower third is toggled hidden by the remote — position preserved. */
   lyricsHidden?: boolean;
+  /** Zoom output configuration — the zoom window composes its own output
+   *  from this plus the shared payload. Mirror mode ignores most of it and
+   *  renders the payload exactly as the audience does. */
+  zoom?: {
+    mode: "mirror" | "independent";
+    source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null;
+    showLyrics: boolean;
+  };
 }
 
 export function broadcastLiveState(payload: LivePayload): void {
   // Audience + stage windows both consume the same snapshot; each ignores
   // what it doesn't need. Missing windows simply reject the emit — fine,
   // they request state when they appear.
-  for (const label of [LABEL, STAGE_LABEL]) {
+  for (const label of [LABEL, STAGE_LABEL, ZOOM_LABEL]) {
     emitTo(label, CHANNEL, payload).catch(() => {});
   }
 }

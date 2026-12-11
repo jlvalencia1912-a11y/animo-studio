@@ -47,7 +47,7 @@ async function enhanceNextVerse(base: LivePayload): Promise<void> {
   broadcastLiveState(current);
 }
 
-function buildPayload(): LivePayload | null {
+export function buildPayload(): LivePayload | null {
   const s = useEngineStore.getState();
   const pres = s.presentations.find((p) => p.id === s.live.presentationId);
   const slide = s.live.slide;
@@ -100,11 +100,17 @@ function buildPayload(): LivePayload | null {
     })(),
     source: s.live.source ? { ...s.live.source } : null,
     lyricsHidden: s.live.lyricsHidden ?? false,
+    zoom: {
+      mode: s.zoom.mode,
+      source: s.zoom.source ? { ...s.zoom.source } : null,
+      showLyrics: s.zoom.showLyrics,
+    },
   };
 }
 
 export function useLiveBroadcast() {
   const live = useEngineStore((s) => s.live);
+  const zoom = useEngineStore((s) => s.zoom);
   const wasFrozen = useRef(false);
 
   useEffect(() => {
@@ -116,7 +122,7 @@ export function useLiveBroadcast() {
       broadcastLiveState(payload);
       enhanceNextVerse(payload).catch(() => {});
     }
-  }, [live]);
+  }, [live, zoom]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;

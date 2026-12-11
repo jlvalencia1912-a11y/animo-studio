@@ -162,6 +162,23 @@ interface EngineState {
   customDesigns: { id: string; name: string; path: string; textDark: boolean }[];
   addCustomDesign: (d: { name: string; path: string; textDark: boolean }) => string;
   removeCustomDesign: (id: string) => void;
+
+  // --- Multi-output: independent Zoom output composition ---
+  zoom: {
+    /** mirror = exact copy of the audience composition; independent = own
+     *  source + own lyrics visibility, unaffected by deck changes. */
+    mode: "mirror" | "independent";
+    /** The independent composition's source — same shape as the overlay
+     *  source (camera deviceId / file path). Null in independent mode =
+     *  follow the deck slide but with independent lyrics control. */
+    source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null;
+    /** Whether the lower third renders on the Zoom output. Independent of
+     *  the audience's own visibility — any combination is possible. */
+    showLyrics: boolean;
+  };
+  setZoomMode: (mode: "mirror" | "independent") => void;
+  setZoomSource: (source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null) => void;
+  setZoomShowLyrics: (v: boolean) => void;
   /** Bulk-insert generated slides (bible passages, songs) as ONE undo step. */
   insertSlides: (presentationId: string, slides: Slide[], afterSlideId?: string) => void;
   /** Push an ad-hoc slide straight to the audience output without any
@@ -1002,6 +1019,11 @@ export const useEngineStore = create<EngineState>()(
       },
       removeCustomDesign: (id) =>
         set((s) => ({ customDesigns: s.customDesigns.filter((d) => d.id !== id) })),
+
+      zoom: { mode: "mirror", source: null, showLyrics: true },
+      setZoomMode: (mode) => set((s) => ({ zoom: { ...s.zoom, mode } })),
+      setZoomSource: (source) => set((s) => ({ zoom: { ...s.zoom, source } })),
+      setZoomShowLyrics: (v) => set((s) => ({ zoom: { ...s.zoom, showLyrics: v } })),
       themes: BUILTIN_THEMES,
       hiddenBuiltinThemeIds: [],
 
@@ -1303,6 +1325,7 @@ export const useEngineStore = create<EngineState>()(
         songs: s.songs,
         selectedSongId: s.selectedSongId,
         customDesigns: s.customDesigns,
+        zoom: s.zoom,
         themes: s.themes.filter((t) => !t.builtin),
         hiddenBuiltinThemeIds: s.hiddenBuiltinThemeIds,
       }),
