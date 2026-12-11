@@ -17,7 +17,13 @@ interface CamDevice {
 
 export function CameraDock() {
   const [cams, setCams] = useState<CamDevice[]>([]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem("animo-cameras-open") === "true";
+    } catch {
+      return false;
+    }
+  });
 
   const refreshCams = useCallback(async () => {
     try {
@@ -97,7 +103,17 @@ export function CameraDock() {
   return (
     <div className="shrink-0 border-t border-border">
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() =>
+          setOpen((v) => {
+            const next = !v;
+            try {
+              localStorage.setItem("animo-cameras-open", String(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          })
+        }
         className="flex w-full items-center gap-2 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
       >
         <Camera className="h-3.5 w-3.5" />
