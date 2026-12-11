@@ -79,18 +79,13 @@ export function CameraVideo({
   const isMain = getCurrentWindow().label === "main";
 
   useEffect(() => {
-    // Output windows NEVER open the device: wireless/continuity cameras
-    // can't serve concurrent streams, and even USB devices degrade when
-    // shared — single acquisition is the only correct design. The hub's
-    // forwarded frames are their one and only source.
-    if (!isMain) {
-      setUseRemote(true);
-      return;
-    }
     if (useRemote) return;
     let cancelled = false;
     setFailed(false);
-    // Main window: share the hub's own stream directly — zero extra cost.
+    // Direct acquisition everywhere — WKWebView's capture path shares devices
+    // across windows far better than raw AVFoundation (demonstrated working
+    // in practice). The hub's forwarded frames remain as the fallback for
+    // cameras/platforms that genuinely refuse concurrent access.
     acquireCamera(deviceId)
       .then((s) => {
         if (cancelled) {
