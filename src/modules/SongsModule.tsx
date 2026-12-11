@@ -133,7 +133,14 @@ export function SongsModule() {
   const liveIsLive = useEngineStore((s) => s.live.isLive);
 
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(songs[0]?.id ?? null);
+  const storedSelectedId = useEngineStore((s) => s.selectedSongId);
+  const selectSong = useEngineStore((s) => s.selectSong);
+  // Falls back to the first song when nothing was picked yet — the stored
+  // selection survives module switches and restarts.
+  const selectedId = (storedSelectedId && songs.some((s) => s.id === storedSelectedId))
+    ? storedSelectedId
+    : (songs[0]?.id ?? null);
+  const setSelectedId = selectSong;
   const [targetId, setTargetId] = useState<string>(activePresentationId ?? "");
   const [importing, setImporting] = useState(false);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);

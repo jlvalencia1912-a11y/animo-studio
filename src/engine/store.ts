@@ -131,6 +131,10 @@ interface EngineState {
   importSongs: (songs: Song[]) => number;
   updateSong: (id: string, fn: (song: Song) => Partial<Song>) => void;
   deleteSong: (id: string) => void;
+  /** Which song is open in the Songs module editor — persisted so switching
+   *  modules (or restarting) never drops the operator's working context. */
+  selectedSongId: string | null;
+  selectSong: (id: string | null) => void;
   /** Bulk-insert generated slides (bible passages, songs) as ONE undo step. */
   insertSlides: (presentationId: string, slides: Slide[], afterSlideId?: string) => void;
   /** Push an ad-hoc slide straight to the audience output without any
@@ -946,6 +950,8 @@ export const useEngineStore = create<EngineState>()(
 
       // --- Milestone F implementations ---
       songs: [],
+      selectedSongId: null,
+      selectSong: (id) => set({ selectedSongId: id }),
       themes: BUILTIN_THEMES,
       hiddenBuiltinThemeIds: [],
 
@@ -1177,6 +1183,7 @@ export const useEngineStore = create<EngineState>()(
         selectedSlideId: s.selectedSlideId,
         seeded: s.seeded,
         songs: s.songs,
+        selectedSongId: s.selectedSongId,
         themes: s.themes.filter((t) => !t.builtin),
         hiddenBuiltinThemeIds: s.hiddenBuiltinThemeIds,
       }),
