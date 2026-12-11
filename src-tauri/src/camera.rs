@@ -373,8 +373,15 @@ fn run_camera_worker(ffmpeg: PathBuf, camera_name: String, slot: Arc<CameraSlot>
     }
 
     if !produced_any && !slot.stop.load(Ordering::Relaxed) {
-        slot.unsupported.store(true, Ordering::SeqCst);
-        std::thread::sleep(Duration::from_secs(3));
+        // Transient capture failure — device momentarily busy, wireless
+        // continuity camera asleep or out of range, first-wake refusal.
+        // NEVER latch `unsupported` here: that signal is reserved for
+        // devices ffmpeg fundamentally cannot enumerate (virtual cameras
+        // like Continuity Desk View), and latching it for a transient
+        // failure permanently exiles a healthy camera onto the broken
+        // WebKit fallback. Back off, then drop the slot so the next poll
+        // spawns a fresh worker and retries.
+        std::thread::sleep(Duration::from_secs(6));
     }
 
     if let Ok(mut map) = slots().lock() {
