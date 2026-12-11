@@ -3,6 +3,7 @@
 // whatever content is live. It owns no media and never rebuilds the slide
 // underneath: stepping lines is a pure text swap in a persistent layer,
 // which is why video backgrounds keep playing uninterrupted.
+import { useLayoutEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { LivePayload } from "./liveSync";
 import { designFor } from "./lyricDesigns";
@@ -24,6 +25,67 @@ function box(
     width: width * stageW,
     height: height * stageH,
   };
+}
+
+/** Auto-fitting text: renders at the base font size, then shrinks in steps
+ *  until the content fits the box — long lines that wrap to two rows stay
+ *  inside the strip instead of spilling onto the pattern below. */
+function FitText({
+  baseFontSize,
+  color,
+  shadow,
+  isTitle,
+  text,
+  style,
+}: {
+  baseFontSize: number;
+  color: string;
+  shadow: string;
+  isTitle: boolean;
+  text: string;
+  style: React.CSSProperties;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    setScale(1);
+    let s = 1;
+    const el = ref.current;
+    if (el) {
+      // a few iterations converge fast enough — fonts shrink geometrically
+      for (let i = 0; i < 12; i++) {
+        if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) break;
+        s *= 0.92;
+        el.style.fontSize = `${baseFontSize * s}px`;
+      }
+      setScale(s);
+    }
+  }, [text, baseFontSize]);
+  return (
+    <div
+      ref={ref}
+      style={{
+        ...style,
+        color,
+        fontWeight: "bold",
+        fontStyle: isTitle ? "italic" : "normal",
+        fontSize: baseFontSize * scale,
+        lineHeight: 1.2,
+        whiteSpace: "pre-wrap",
+        textShadow: shadow,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        textAlign: "center",
+        overflow: "hidden",
+        margin: 0,
+        userSelect: "none",
+      }}
+    >
+      {text}
+    </div>
+  );
 }
 
 export function LyricOverlay({
@@ -67,32 +129,28 @@ export function LyricOverlay({
       : "/lyrics/banner-main.png";
     const darkText = isCustom ? !!lyrics.designDark : true;
     const textColor = darkText ? "#0b2b5c" : "#ffffff";
-    const shadow = darkText ? "none" : "0 2px 6px rgba(0,0,0,0.65)";
+    const shadow = darkText
+      ? "0 0 7px rgba(255,255,255,0.9), 0 0 2px rgba(255,255,255,0.9)"
+      : "0 2px 6px rgba(0,0,0,0.65)";
     return (
       <div className="absolute inset-0" style={{ pointerEvents: "none" }}>
         <img
           src={imgSrc}
           alt=""
           draggable={false}
-          className="absolute inset-0 h-full w-full"
-          style={{ objectFit: "fill" }}
+          className="absolute inset-x-0 bottom-0 w-full"
+          style={{ objectFit: "fill", height: stageH * 1.09 }}
         />
-        {/* lyric line — spec text zone */}
-        <div
-          style={{
-            ...box(0.47, 0.9, 0.72, 0.09, stageW, stageH),
-            ...centerText,
-            color: textColor,
-            fontWeight: "bold",
-            fontStyle: isTitle ? "italic" : "normal",
-            fontSize: px(isTitle ? 17 : 14),
-            lineHeight: 1.2,
-            whiteSpace: "pre-wrap",
-            textShadow: shadow,
-          }}
-        >
-          {line.text}
-        </div>
+        {/* lyric line — spec text zone, auto-fitted so two-line wraps stay
+            inside the strip */}
+        <FitText
+          baseFontSize={px(isTitle ? 17 : 14)}
+          color={textColor}
+          shadow={shadow}
+          isTitle={isTitle}
+          text={line.text}
+          style={box(0.47, 0.897, 0.72, 0.095, stageW, stageH)}
+        />
         {/* badge number + caption inside the spec circle */}
         {lyrics.number != null && (
           <>
