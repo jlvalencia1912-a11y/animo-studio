@@ -587,15 +587,20 @@ export const useEngineStore = create<EngineState>()(
           // out (index one past the end). ← can still restore the last line.
           if (st.live.lyrics) {
             const len = st.live.lyrics.lines.length;
-            const next = Math.min(len, st.live.lyrics.index + 1);
-            if (next === st.live.lyrics.index) return st;
-            return {
-              live: {
-                ...st.live,
-                lyrics: { ...st.live.lyrics, index: next },
-                tick: st.live.tick + 1,
-              },
-            };
+            const idx = st.live.lyrics.index;
+            if (idx < len) {
+              const next = Math.min(len, idx + 1);
+              return {
+                live: {
+                  ...st.live,
+                  lyrics: { ...st.live.lyrics, index: next },
+                  tick: st.live.tick + 1,
+                },
+              };
+            }
+            // Already faded out: the song is OVER — clear it and let this
+            // press move the service forward on the deck underneath.
+            st = { ...st, live: { ...st.live, lyrics: undefined } };
           }
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
             // One step PAST the last line fades everything out — banner,
@@ -700,6 +705,12 @@ export const useEngineStore = create<EngineState>()(
           const pres = st.presentations.find((p) => p.id === st.live.presentationId);
           if (!pres) return st;
           const idx = Math.max(0, Math.min(pres.slides.length - 1, index));
+          // Visible lyrics ride over the slide change untouched (FOLLOW
+          // PRESENT); an already-faded song is over and gets cleared.
+          const lyrics =
+            st.live.lyrics && st.live.lyrics.index < st.live.lyrics.lines.length
+              ? st.live.lyrics
+              : undefined;
           return {
             live: {
               ...st.live,
@@ -707,6 +718,7 @@ export const useEngineStore = create<EngineState>()(
               tick: st.live.tick + 1,
               mediaPlaying: null,
               slide: cloneSlide(pres.slides[idx]),
+              lyrics,
               timer: freshLiveTimer(),
             },
           };
@@ -1097,36 +1109,46 @@ export const useEngineStore = create<EngineState>()(
             isTitle: /^title$/i.test(s.label.trim()),
           }));
         if (!lines.length) return;
-        // The plate underneath: a clean slide carrying only the background —
-        // the song's own when one is chosen, the default scene otherwise.
-        // Nothing on it ever changes while lyrics step, so video and motion
-        // backgrounds play uninterrupted.
-        const plate = cleanSlide("song", song.title);
-        if (song.background) plate.background = { ...song.background };
-        set((st) => ({
-          live: {
-            ...st.live,
-            isLive: true,
-            presentationId: null,
-            slideIndex: 0,
-            blackout: false,
-            clearAll: false,
-            mediaPlaying: null,
-            slide: plate,
-            adhocSlides: undefined,
-            adhocSongId: undefined,
-            lyrics: {
-              songId: song.id,
-              title: song.title,
-              number: song.number,
-              book: song.book,
-              lines,
-              index: Math.max(0, Math.min(lines.length - 1, startIndex)),
+        set((st) => {
+          // FOLLOW PRESENT: when something is already live, it stays — the
+          // lyrics overlay floats above it and the deck context survives, so
+          // the operator can swap slides underneath the banner mid-song.
+          // Only when nothing is live do we put up a plate: a clean slide
+          // carrying just the song's background (or the default scene).
+          const keepCurrent = st.live.isLive && st.live.slide != null;
+          let slidePatch: Partial<typeof st.live> = {};
+          if (!keepCurrent) {
+            const plate = cleanSlide("song", song.title);
+            if (song.background) plate.background = { ...song.background };
+            slidePatch = {
+              presentationId: null,
+              slideIndex: 0,
+              slide: plate,
+            };
+          }
+          return {
+            live: {
+              ...st.live,
+              ...slidePatch,
+              isLive: true,
+              blackout: false,
+              clearAll: false,
+              mediaPlaying: null,
+              adhocSlides: undefined,
+              adhocSongId: undefined,
+              lyrics: {
+                songId: song.id,
+                title: song.title,
+                number: song.number,
+                book: song.book,
+                lines,
+                index: Math.max(0, Math.min(lines.length - 1, startIndex)),
+              },
+              timer: freshLiveTimer(),
+              tick: st.live.tick + 1,
             },
-            timer: freshLiveTimer(),
-            tick: st.live.tick + 1,
-          },
-        }));
+          };
+        });
       },
 
       lyricsGoTo: (index) =>

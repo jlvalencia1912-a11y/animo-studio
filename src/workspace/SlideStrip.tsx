@@ -34,7 +34,11 @@ export function SlideStrip({ presentation, height = 128 }: { presentation: Prese
     copySlide,
     pasteSlide,
     slideClipboard,
+    goLive,
+    liveGoTo,
   } = useEngineStore();
+  const livePresentationId = useEngineStore((s) => s.live.presentationId);
+  const liveIsLive = useEngineStore((s) => s.live.isLive);
   const [drag, setDrag] = useState<StripDrag | null>(null);
   const [timerMenuOpen, setTimerMenuOpen] = useState(false);
   const [importing, setImporting] = useState<string | null>(null);
@@ -237,6 +241,17 @@ export function SlideStrip({ presentation, height = 128 }: { presentation: Prese
                 setSelectedSlide(slide.id);
                 selectElement(null);
               }}
+              onDoubleClick={() => {
+                // Fire this slide live. Mid-song this is how the operator
+                // swaps what's underneath the lyric banner — the overlay
+                // rides over the change (FOLLOW PRESENT).
+                if (liveIsLive && livePresentationId === presentation.id) {
+                  liveGoTo(i);
+                } else {
+                  setSelectedSlide(slide.id);
+                  goLive();
+                }
+              }}
               className={`relative shrink-0 cursor-grab overflow-hidden rounded-md border-2 transition ${
                 isDropTarget
                   ? "border-warning"
@@ -245,7 +260,7 @@ export function SlideStrip({ presentation, height = 128 }: { presentation: Prese
                     : "border-border hover:border-accent/50"
               } ${isDragged ? "opacity-40" : ""}`}
               style={{ width: THUMB_W, height: THUMB_H }}
-              title={slide.name || `Slide ${i + 1}`}
+              title={`${slide.name || `Slide ${i + 1}`} — double-click to send live`}
             >
               <div className="pointer-events-none absolute inset-0">
                 <PresentationView
