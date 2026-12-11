@@ -10,6 +10,7 @@ import { ClockOverlay } from "./Canvas/ClockOverlay";
 import { ObjectOverlay } from "./Canvas/ObjectOverlay";
 import { SongOverlay } from "./Canvas/SongOverlay";
 import { BibleOverlay } from "./Canvas/BibleOverlay";
+import { CameraVideo } from "./Canvas/CameraVideo";
 import { BIBLE_VERSE_OBJECT_ID } from "../types";
 
 interface PresentationViewProps {
@@ -144,7 +145,7 @@ function PresentationViewInner({
           />
         </div>
       )}
-      {state.media.enabled && state.media.visible && mediaSource(state.media) && (
+      {state.media.enabled && state.media.visible && (mediaSource(state.media) || (state.media.fileType === "camera" && state.media.deviceId)) && (
         <div
           className="absolute flex items-center justify-center overflow-hidden"
           style={{
@@ -223,6 +224,13 @@ function PresentationViewInner({
               }}
               className="h-full w-full"
               style={{ objectFit: "contain", opacity: state.media.opacity }}
+            />
+          ) : state.media.fileType === "camera" && state.media.deviceId ? (
+            <CameraVideo
+              key={state.media.deviceId}
+              deviceId={state.media.deviceId}
+              objectFit="cover"
+              opacity={state.media.opacity}
             />
           ) : (
             <img

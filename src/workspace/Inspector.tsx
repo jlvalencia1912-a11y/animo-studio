@@ -478,7 +478,7 @@ export function Inspector({
           <Row label="Source">
             <div className="flex min-w-0 flex-1 items-center gap-1">
               <span className="min-w-0 flex-1 truncate text-[11px] text-foreground" title={cfg.path ?? cfg.file ?? ""}>
-                {cfg.fileName ?? (cfg.path || cfg.file ? (cfg.path ?? cfg.file)!.split("/").pop() : "No media")}
+                {cfg.fileType === "camera" ? (cfg.deviceLabel ?? "Camera") : (cfg.fileName ?? (cfg.path || cfg.file ? (cfg.path ?? cfg.file)!.split("/").pop() : "No media"))}
               </span>
               <button
                 className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground hover:opacity-90"
@@ -506,7 +506,7 @@ export function Inspector({
               {(cfg.path || cfg.file) && (
                 <button
                   className="shrink-0 rounded bg-danger/20 px-1.5 py-0.5 text-[10px] font-medium text-danger hover:bg-danger/30"
-                  onClick={() => patchCfg({ path: undefined, file: undefined, playing: false })}
+                  onClick={() => patchCfg({ path: undefined, file: undefined, playing: false, fileType: undefined, deviceId: undefined, deviceLabel: undefined })}
                 >
                   Clear
                 </button>

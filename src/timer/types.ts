@@ -93,7 +93,13 @@ export interface MediaConfig {
   enabled: boolean;
   file?: string;
   path?: string;
-  fileType?: "image" | "video" | "audio";
+  fileType?: "image" | "video" | "audio" | "camera";
+  /** Live camera source: the deviceId + display name from enumerateDevices.
+   *  Position/size/opacity all work exactly like file media — a camera is
+   *  just media that comes from a capture device instead of a file, so it
+   *  can be full-screen or a dragged/resized picture-in-picture. */
+  deviceId?: string;
+  deviceLabel?: string;
   position: Position;
   size: Size;
   loop: boolean;

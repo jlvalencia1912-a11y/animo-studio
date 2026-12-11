@@ -69,8 +69,12 @@ export function sceneElements(slide: Slide): ElementBox[] {
   if (slide.title.visible) out.push(centerBox("title", "Title", slide.title));
   if (slide.message.visible) out.push(centerBox("message", "Message", slide.message));
   if (slide.clock.enabled && slide.clock.visible) out.push(centerBox("clock", "Clock", slide.clock));
-  if (slide.media.enabled && slide.media.visible && (slide.media.file || slide.media.path))
-    out.push(centerBox("media", "Media", slide.media));
+  if (
+    slide.media.enabled &&
+    slide.media.visible &&
+    (slide.media.file || slide.media.path || (slide.media.fileType === "camera" && slide.media.deviceId))
+  )
+    out.push(centerBox("media", slide.media.fileType === "camera" ? (slide.media.deviceLabel ?? "Camera") : "Media", slide.media));
   if (slide.song.visible) out.push(centerBox("song", "Song", slide.song));
   if (slide.bible.enabled && slide.bible.visible && slide.bible.reference)
     out.push(centerBox("bible", "Scripture", slide.bible));

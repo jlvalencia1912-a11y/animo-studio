@@ -22,6 +22,7 @@ import {
 import { useEngineStore } from "../engine/store";
 import { PRESENTATION_TEMPLATES } from "../engine/templates";
 import { WorkspaceView } from "../workspace/WorkspaceView";
+import { CameraDock } from "../workspace/CameraDock";
 import type { Presentation, SlideKind } from "../engine/types";
 
 const KIND_META: Record<SlideKind, { label: string; icon: typeof FileText }> = {
@@ -263,6 +264,7 @@ export function PresentHome() {
             </div>
           ))}
         </div>
+        <CameraDock />
       </div>
 
       {/* Workspace (Milestone B) */}
