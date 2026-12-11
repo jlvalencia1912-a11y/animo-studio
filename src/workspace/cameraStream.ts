@@ -27,12 +27,25 @@ function openDevice(deviceId: string): Promise<MediaStream> {
       audio: false,
     });
   // Lazy — the open must not start until its turn in the queue arrives.
+  const withTimeout = (p: Promise<MediaStream>) =>
+    // HARD TIMEOUT — the critical un-jam. Continuity/Desk-View devices can
+    // leave getUserMedia hanging forever: never resolving, never rejecting.
+    // Because acquisitions are serialized, one hung device otherwise freezes
+    // every camera behind it in the queue — the "everything says Connecting"
+    // failure. Six seconds is generous for a healthy device and fatal for a
+    // hung one, releasing the queue for everyone else.
+    Promise.race([
+      p,
+      new Promise<MediaStream>((_, reject) =>
+        setTimeout(() => reject(new Error("camera acquisition timed out")), 6000),
+      ),
+    ]);
   const run = () =>
-    open().catch((firstError) =>
+    withTimeout(open()).catch((firstError) =>
       // One retry after a beat — wireless continuity devices sometimes
       // refuse a first attempt while warming up their radios.
       new Promise<MediaStream>((resolve, reject) =>
-        setTimeout(() => open().then(resolve, reject), 1200),
+        setTimeout(() => withTimeout(open()).then(resolve, reject), 1200),
       ).catch(() => {
         throw firstError;
       }),
