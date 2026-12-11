@@ -277,17 +277,6 @@ export function LyricOverlay({
                 style={{
                   color: design.badge.text,
                   fontWeight: "bold",
-                  fontSize: px(13),
-                  lineHeight: 1.1,
-                  textShadow: design.textShadow,
-                }}
-              >
-                {lyrics.number}
-              </div>
-              <div
-                style={{
-                  color: design.badge.text,
-                  fontWeight: "bold",
                   fontSize: px(4.5),
                   letterSpacing: 0.5, paddingLeft: 1,
                   opacity: 0.85,
@@ -295,6 +284,30 @@ export function LyricOverlay({
               >
                 {lyrics.book === "appendix" ? "APPENDIX" : "NEW SONG"}
               </div>
+              <div
+                style={{
+                  color: design.badge.text,
+                  fontWeight: "bold",
+                  fontSize: px(13),
+                  lineHeight: 1.1,
+                  textShadow: design.textShadow,
+                }}
+              >
+                {lyrics.number}
+              </div>
+              {lyrics.book === "appendix" && (
+                <div
+                  style={{
+                    color: design.badge.text,
+                    fontWeight: "bold",
+                    fontSize: px(3.8),
+                    letterSpacing: 0.5, paddingLeft: 1,
+                    opacity: 0.85,
+                  }}
+                >
+                  NEW SONG
+                </div>
+              )}
             </div>
           </>
         )}
@@ -344,7 +357,20 @@ export function LyricOverlay({
           />
           <div
             style={{
-              ...box(0.905, 0.095, 0.085, 0.075, stageW, stageH),
+              ...box(0.905, 0.075, 0.085, 0.032, stageW, stageH),
+              ...centerText,
+              color: "#ffffff",
+              fontWeight: "bold",
+              fontSize: px(5),
+              letterSpacing: 0.5, paddingLeft: 1,
+              textShadow: "0 1px 3px rgba(0,0,0,0.5)",
+            }}
+          >
+            {lyrics.book === "appendix" ? "APPENDIX" : "NEW SONG"}
+          </div>
+          <div
+            style={{
+              ...box(0.905, 0.115, 0.085, 0.065, stageW, stageH),
               ...centerText,
               color: "#ffffff",
               fontWeight: "bold",
@@ -354,19 +380,21 @@ export function LyricOverlay({
           >
             {lyrics.number}
           </div>
-          <div
-            style={{
-              ...box(0.905, 0.152, 0.085, 0.038, stageW, stageH),
-              ...centerText,
-              color: "#ffffff",
-              fontWeight: "bold",
-              fontSize: px(5.5),
-              letterSpacing: 0.5, paddingLeft: 1,
-              textShadow: "0 1px 3px rgba(0,0,0,0.5)",
-            }}
-          >
-            {lyrics.book === "appendix" ? "APPENDIX" : "NEW SONG"}
-          </div>
+          {lyrics.book === "appendix" && (
+            <div
+              style={{
+                ...box(0.905, 0.158, 0.085, 0.028, stageW, stageH),
+                ...centerText,
+                color: "#ffffff",
+                fontWeight: "bold",
+                fontSize: px(4.2),
+                letterSpacing: 0.5, paddingLeft: 1,
+                textShadow: "0 1px 3px rgba(0,0,0,0.5)",
+              }}
+            >
+              NEW SONG
+            </div>
+          )}
         </>
       )}
     </div>
