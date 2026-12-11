@@ -118,6 +118,9 @@ export interface Song {
    *  Overrides the default-scene background on every generated lyric slide;
    *  undefined keeps the standard look. */
   background?: import("../timer/types").BackgroundConfig;
+  /** Lower-thirds design preset for this song's overlay — undefined uses
+   *  the default Modern Church artwork. */
+  design?: string;
   sections: SongSection[];
   createdAt: number;
   updatedAt: number;

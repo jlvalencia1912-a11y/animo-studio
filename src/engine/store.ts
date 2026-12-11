@@ -75,6 +75,8 @@ interface EngineState {
       book?: "new-song" | "appendix";
       lines: { text: string; isTitle: boolean }[];
       index: number;
+      /** Lower-thirds design preset id — copied from the song at send time. */
+      design?: string;
     };
     /** Remote-mappable hide/show for the lower third: the song position is
      *  fully preserved while hidden — unlike stop, this is a toggle. */
@@ -1177,6 +1179,7 @@ export const useEngineStore = create<EngineState>()(
                 title: song.title,
                 number: song.number,
                 book: song.book,
+                design: song.design,
                 lines,
                 index: Math.max(0, Math.min(lines.length - 1, startIndex)),
               },

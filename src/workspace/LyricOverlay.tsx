@@ -4,6 +4,7 @@
 // underneath: stepping lines is a pure text swap in a persistent layer,
 // which is why video backgrounds keep playing uninterrupted.
 import type { LivePayload } from "./liveSync";
+import { designFor } from "./lyricDesigns";
 
 type Lyrics = NonNullable<LivePayload["lyrics"]>;
 
@@ -49,6 +50,105 @@ export function LyricOverlay({
     margin: 0,
     userSelect: "none",
   };
+
+  // CSS design presets — everything except the default Modern Church artwork.
+  const design = designFor(lyrics.design);
+  if (design) {
+    const fontSize = px(isTitle ? 17 : 14);
+    const textBlock: React.CSSProperties = {
+      ...centerText,
+      alignItems: design.align === "left" ? "flex-start" : "center",
+      textAlign: design.align,
+      color: design.textColor,
+      fontWeight: "bold",
+      fontStyle: isTitle ? "italic" : "normal",
+      fontFamily: design.fontFamily,
+      fontSize,
+      lineHeight: 1.25,
+      whiteSpace: "pre-wrap",
+      textShadow: design.textShadow,
+    };
+    const padX = px(18);
+    const padY = px(10);
+    return (
+      <div className="absolute inset-0" style={{ pointerEvents: "none" }}>
+        {/* the bar */}
+        {design.bar !== "none" && (
+          <div
+            style={{
+              position: "absolute",
+              ...(design.bar === "edge"
+                ? { left: 0, right: 0, bottom: 0 }
+                : {
+                    left: "9%",
+                    right: "9%",
+                    bottom: stageH * 0.035,
+                  }),
+              paddingLeft: padX,
+              paddingRight: padX,
+              paddingTop: padY,
+              paddingBottom: padY,
+              ...design.barStyle,
+            }}
+          >
+            <div style={{ ...textBlock, position: "relative" }}>{line.text}</div>
+          </div>
+        )}
+        {design.bar === "none" && (
+          <div
+            style={{
+              ...box(0.5, 0.9, 0.86, 0.16, stageW, stageH),
+              ...textBlock,
+            }}
+          >
+            {line.text}
+          </div>
+        )}
+        {/* CSS sphere badge — number + book caption, top-right like the art */}
+        {lyrics.number != null && (
+          <>
+            <div
+              style={{
+                ...box(0.905, 0.115, 0.085, 0.151, stageW, stageH),
+                borderRadius: "50%",
+                background: design.badge.bg,
+                border: `${Math.max(2, px(1.2))}px solid ${design.badge.ring}`,
+                boxShadow: "0 4px 18px rgba(0,0,0,0.45)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                userSelect: "none",
+              }}
+            >
+              <div
+                style={{
+                  color: design.badge.text,
+                  fontWeight: "bold",
+                  fontSize: px(13),
+                  lineHeight: 1.1,
+                  textShadow: design.textShadow,
+                }}
+              >
+                {lyrics.number}
+              </div>
+              <div
+                style={{
+                  color: design.badge.text,
+                  fontWeight: "bold",
+                  fontSize: px(4.5),
+                  letterSpacing: 0.5,
+                  opacity: 0.85,
+                }}
+              >
+                {lyrics.book === "appendix" ? "APPENDIX" : "NEW SONG"}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="absolute inset-0" style={{ pointerEvents: "none" }}>

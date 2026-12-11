@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, MonitorPlay, Image as ImageIcon, X, Square } from "lucide-react";
+import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, MonitorPlay, Image as ImageIcon, X, Square, Palette } from "lucide-react";
 import { useEngineStore } from "../engine/store";
 import { songSlides } from "../engine/content";
 import { uid } from "../engine/types";
@@ -10,6 +10,7 @@ import { PRESET_BACKGROUNDS } from "../timer/config/backgrounds";
 import type { BackgroundConfig } from "../timer/types";
 import { importProBytes } from "../engine/songImport";
 import { ensureAudienceWindow } from "../workspace/outputWindow";
+import { DesignPicker } from "./DesignPicker";
 import type { Song } from "../engine/types";
 
 const inputCls =
@@ -113,6 +114,46 @@ function BackgroundPicker({
  *  organized into labeled sections (verses, choruses, bridges); each section
  *  generates exactly one slide. Sections can also be sent straight to the
  *  audience output ad-hoc — the direct send-to-audience path. */
+/** CURRENTLY LIVE / NEXT LINE / FOLLOWING LINE — the operator's readout of
+ *  exactly where the live song is. Derived from the same overlay state the
+ *  audience renders, so it can never disagree with the screen. */
+function LiveLinesStrip() {
+  const lyrics = useEngineStore((s) => s.live.lyrics);
+  const hidden = useEngineStore((s) => s.live.lyricsHidden);
+  const isLive = useEngineStore((s) => s.live.isLive);
+  if (!isLive || !lyrics) return null;
+  const at = (i: number) => (i >= 0 && i < lyrics.lines.length ? lyrics.lines[i].text : null);
+  const cells: { label: string; text: string | null; live?: boolean }[] = [
+    { label: hidden ? "Currently live (hidden)" : "Currently live", text: at(lyrics.index), live: true },
+    { label: "Next line", text: at(lyrics.index + 1) },
+    { label: "Following line", text: at(lyrics.index + 2) },
+  ];
+  return (
+    <div className="flex shrink-0 items-stretch gap-2 border-b border-border bg-surface/60 px-4 py-2">
+      {cells.map((c) => (
+        <div
+          key={c.label}
+          className={`min-w-0 flex-1 rounded-lg border px-3 py-1.5 ${
+            c.live ? "border-danger/50 bg-danger/10" : "border-border bg-surface"
+          }`}
+        >
+          <div
+            className={`text-[9px] font-semibold uppercase tracking-wider ${
+              c.live ? "text-danger" : "text-muted-foreground"
+            }`}
+          >
+            {c.label}
+          </div>
+          <div className="truncate text-xs text-foreground" title={c.text ?? ""}>
+            {c.text ?? "—"}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+
 export function SongsModule() {
   const songs = useEngineStore((s) => s.songs);
   const createSong = useEngineStore((s) => s.createSong);
@@ -138,6 +179,7 @@ export function SongsModule() {
   const setSelectedId = selectSong;
   const [importing, setImporting] = useState(false);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [designPickerOpen, setDesignPickerOpen] = useState(false);
   const [importReport, setImportReport] = useState<string | null>(null);
 
   const runImport = async (paths: string[]) => {
@@ -359,6 +401,27 @@ export function SongsModule() {
                 />
               )}
             </div>
+            <div className="relative">
+              <button
+                onClick={() => setDesignPickerOpen((v) => !v)}
+                title="Choose the lower-thirds design for this song"
+                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs transition ${
+                  song.design
+                    ? "border-accent/50 text-accent"
+                    : "border-border text-muted-foreground hover:bg-surface-hover"
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" />
+                Design
+              </button>
+              {designPickerOpen && (
+                <DesignPicker
+                  value={song.design}
+                  onChange={(design) => updateSong(song.id, () => ({ design }))}
+                  onClose={() => setDesignPickerOpen(false)}
+                />
+              )}
+            </div>
             <button
               onClick={() => {
                 // Drop focus from any input — arrow keys must reach the
@@ -398,6 +461,7 @@ export function SongsModule() {
             </button>
           </div>
 
+          <LiveLinesStrip />
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <div className="mx-auto flex max-w-2xl flex-col gap-4">
               {song.sections.map((section, i) => (

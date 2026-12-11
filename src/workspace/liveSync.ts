@@ -34,6 +34,7 @@ export interface LivePayload {
     book?: "new-song" | "appendix";
     lines: { text: string; isTitle: boolean }[];
     index: number;
+    design?: string;
   };
   /** Locked overlay source — video/image/camera rendered under the lyrics
    *  instead of the deck. Null/absent = FOLLOW PRESENT. */
