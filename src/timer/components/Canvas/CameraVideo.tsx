@@ -1,14 +1,26 @@
-// Shared live camera video element — THE single camera-rendering component
-// for the whole app. Every window feeds from the camera hub: the main
-// window shares one direct stream per device; output windows render frames
-// the hub forwards. So no matter how many slides, previews, PIPs and
-// outputs show the same camera at once, the device is opened exactly once.
+// Universal live camera renderer across all windows and modules.
+//
+// 1. Primary path ("native"): streams 30fps JPEG frames from the Rust
+//    `ffmpeg` camera hub (`subscribeNativeCamera`). Supports any number of
+//    simultaneous cameras and windows (`main`, `audience`, `zoom`, `stage`)
+//    with zero WebKit muting or device-lock contention.
+// 2. Fallback path ("webkit"): used automatically for WebKit-only virtual
+//    cameras not listed in AVFoundation (e.g. Continuity Desk View).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { acquireCamera, releaseCamera } from "../../../workspace/cameraStream";
-import { requestCameraFrames, releaseCameraFrames, onCameraFrames } from "../../../workspace/cameraHub";
+import {
+  acquireCamera,
+  releaseCamera,
+  resolveCameraLabel,
+  subscribeNativeCamera,
+} from "../../../workspace/cameraStream";
+import {
+  requestCameraFrames,
+  releaseCameraFrames,
+  onCameraFrames,
+} from "../../../workspace/cameraHub";
 
-function RemoteCameraVideo({
+function RemoteWebkitCamera({
   deviceId,
   objectFit,
   opacity,
@@ -21,14 +33,11 @@ function RemoteCameraVideo({
 }) {
   const [frame, setFrame] = useState<string | null>(null);
   const consumer = useMemo(() => Math.random().toString(36).slice(2), []);
+
   useEffect(() => {
     setFrame(null);
-    // Heartbeat acquire: a one-shot request can race the hub's startup (or
-    // land while the hub is mid-teardown) and be lost forever. Re-asking
-    // every couple of seconds is idempotent and cheap, and makes the pipe
-    // self-healing no matter which window appears first.
     requestCameraFrames(deviceId, consumer);
-    const beat = setInterval(() => requestCameraFrames(deviceId, consumer), 2500);
+    const beat = setInterval(() => requestCameraFrames(deviceId, consumer), 2000);
     let unlisten: (() => void) | undefined;
     onCameraFrames((id, data) => {
       if (id === deviceId) setFrame(data);
@@ -41,12 +50,11 @@ function RemoteCameraVideo({
       unlisten?.();
     };
   }, [deviceId, consumer]);
+
   if (!frame) {
     return (
       <div className={`flex items-center justify-center bg-black ${className}`}>
-        <span className="px-2 text-center text-white/50" style={{ fontSize: "1.2em" }}>
-          Connecting to camera…
-        </span>
+        <span className="px-2 text-center text-white/50 text-xs">Starting camera…</span>
       </div>
     );
   }
@@ -61,31 +69,26 @@ function RemoteCameraVideo({
   );
 }
 
-export function CameraVideo({
+function WebkitFallbackCamera({
   deviceId,
-  objectFit = "cover",
-  opacity = 1,
-  className = "h-full w-full",
+  objectFit,
+  opacity,
+  className,
 }: {
   deviceId: string;
-  objectFit?: "cover" | "contain";
-  opacity?: number;
-  className?: string;
+  objectFit: "cover" | "contain";
+  opacity: number;
+  className: string;
 }) {
+  const isMain = getCurrentWindow().label === "main";
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
-  const [useRemote, setUseRemote] = useState(false);
-
-  const isMain = getCurrentWindow().label === "main";
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
-    if (useRemote) return;
+    if (!isMain) return;
     let cancelled = false;
     setFailed(false);
-    // Direct acquisition everywhere — WKWebView's capture path shares devices
-    // across windows far better than raw AVFoundation (demonstrated working
-    // in practice). The hub's forwarded frames remain as the fallback for
-    // cameras/platforms that genuinely refuse concurrent access.
     acquireCamera(deviceId)
       .then((s) => {
         if (cancelled) {
@@ -96,30 +99,49 @@ export function CameraVideo({
           videoRef.current.srcObject = s;
           videoRef.current.play().catch(() => {});
         }
-        s.getVideoTracks()[0]?.addEventListener("ended", () => setFailed(true));
+        const track = s.getVideoTracks()[0];
+        const onEnded = () => {
+          if (!cancelled) setFailed(true);
+        };
+        const onMute = () => {
+          // If WebKit transiently mutes the track, re-acquire after a beat.
+          setTimeout(() => {
+            if (!cancelled && track.muted) {
+              setRetryTick((t) => t + 1);
+            }
+          }, 800);
+        };
+        track?.addEventListener("ended", onEnded);
+        track?.addEventListener("mute", onMute);
       })
-      .catch(() => setUseRemote(true));
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     return () => {
       cancelled = true;
       releaseCamera(deviceId);
     };
-  }, [deviceId, useRemote, isMain]);
+  }, [deviceId, isMain, retryTick]);
 
-  if (useRemote) {
+  if (!isMain) {
     return (
-      <RemoteCameraVideo deviceId={deviceId} objectFit={objectFit} opacity={opacity} className={className} />
+      <RemoteWebkitCamera
+        deviceId={deviceId}
+        objectFit={objectFit}
+        opacity={opacity}
+        className={className}
+      />
     );
   }
 
   if (failed) {
     return (
       <div className={`flex items-center justify-center bg-black ${className}`}>
-        <span className="px-2 text-center text-white/50" style={{ fontSize: "1.2em" }}>
-          Camera unavailable
-        </span>
+        <span className="px-2 text-center text-white/50 text-xs">Camera unavailable</span>
       </div>
     );
   }
+
   return (
     <video
       ref={videoRef}
@@ -128,6 +150,68 @@ export function CameraVideo({
       playsInline
       className={className}
       style={{ objectFit, opacity }}
+    />
+  );
+}
+
+export function CameraVideo({
+  deviceId,
+  deviceLabel,
+  objectFit = "cover",
+  opacity = 1,
+  className = "h-full w-full",
+}: {
+  deviceId: string;
+  deviceLabel?: string;
+  objectFit?: "cover" | "contain";
+  opacity?: number;
+  className?: string;
+}) {
+  const cameraName = resolveCameraLabel(deviceId, deviceLabel);
+  const [useWebkit, setUseWebkit] = useState(() => !cameraName);
+  const [frameUrl, setFrameUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const resolved = resolveCameraLabel(deviceId, deviceLabel);
+    if (!resolved) {
+      setUseWebkit(true);
+      return;
+    }
+    setUseWebkit(false);
+    setFrameUrl(null);
+    return subscribeNativeCamera(
+      resolved,
+      (url) => setFrameUrl(url),
+      () => setUseWebkit(true),
+    );
+  }, [deviceId, deviceLabel]);
+
+  if (useWebkit) {
+    return (
+      <WebkitFallbackCamera
+        deviceId={deviceId}
+        objectFit={objectFit}
+        opacity={opacity}
+        className={className}
+      />
+    );
+  }
+
+  if (!frameUrl) {
+    return (
+      <div className={`flex items-center justify-center bg-black ${className}`}>
+        <span className="px-2 text-center text-white/50 text-xs">Starting camera…</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={frameUrl}
+      className={className}
+      style={{ objectFit, opacity }}
+      alt=""
+      draggable={false}
     />
   );
 }

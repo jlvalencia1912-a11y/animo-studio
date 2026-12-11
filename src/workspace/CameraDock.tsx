@@ -8,12 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Camera, RefreshCw } from "lucide-react";
 import { CameraVideo } from "../timer/components/Canvas/CameraVideo";
 import { useEngineStore } from "../engine/store";
-import { acquireCamera, releaseCamera } from "../workspace/cameraStream";
-
-interface CamDevice {
-  deviceId: string;
-  label: string;
-}
+import { listCameras, type CamDevice } from "../workspace/cameraStream";
 
 export function CameraDock() {
   const [cams, setCams] = useState<CamDevice[]>([]);
@@ -26,22 +21,8 @@ export function CameraDock() {
   });
 
   const refreshCams = useCallback(async () => {
-    try {
-      // Labels are empty until permission is granted — a one-shot probe
-      // stream unlocks them.
-      const probe = await navigator.mediaDevices
-        .getUserMedia({ video: true, audio: false })
-        .catch(() => null);
-      probe?.getTracks().forEach((t) => t.stop());
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      setCams(
-        devices
-          .filter((d) => d.kind === "videoinput")
-          .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Camera ${i + 1}` })),
-      );
-    } catch {
-      setCams([]);
-    }
+    const found = await listCameras();
+    setCams(found);
   }, []);
 
   useEffect(() => {
@@ -152,7 +133,7 @@ export function CameraDock() {
                 }`}
               >
                 <div className="aspect-video w-full">
-                  <CameraVideo deviceId={cam.deviceId} objectFit="cover" />
+                  <CameraVideo deviceId={cam.deviceId} deviceLabel={cam.label} objectFit="cover" />
                 </div>
                 <div className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-0.5 text-[9px] text-white/90">
                   {cam.label}

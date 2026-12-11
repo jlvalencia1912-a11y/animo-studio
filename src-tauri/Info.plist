@@ -2,7 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Animo Studio needs camera access to display live camera feeds on presentation and Zoom outputs.</string>
+  <key>NSCameraUseContinuityCameraDeviceType</key>
+  <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Animo Media Player needs microphone access to monitor and record audio.</string>
+  <string>Animo Studio needs microphone access to monitor and record audio.</string>
 </dict>
 </plist>

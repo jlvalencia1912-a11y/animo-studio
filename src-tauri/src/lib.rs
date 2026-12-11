@@ -12,6 +12,8 @@ use tauri_plugin_fs::FsExt;
 use tauri::{Emitter, Manager};
 use walkdir::WalkDir;
 
+mod camera;
+
 const AUDIO_EXTENSIONS: [&str; 5] = ["mp3", "flac", "wav", "aac", "m4a"];
 const VIDEO_EXTENSIONS: [&str; 4] = ["mp4", "mov", "m4v", "webm"];
 
@@ -681,7 +683,7 @@ fn start_media_server() {
 }
 
 /// Resolve a bundled binary: dev source tree -> bundled resource -> PATH.
-fn resolve_binary(app: &tauri::AppHandle, name: &str) -> PathBuf {
+pub(crate) fn resolve_binary(app: &tauri::AppHandle, name: &str) -> PathBuf {
     let exe = std::env::consts::EXE_SUFFIX;
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join(format!("binaries/{name}{exe}"));
@@ -1117,7 +1119,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_window_state::Builder::default().skip_initial_state("presentation").skip_initial_state("audience").build())
+        .plugin(tauri_plugin_window_state::Builder::default().skip_initial_state("presentation").skip_initial_state("audience").skip_initial_state("zoom").skip_initial_state("stage").build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_process::init())
@@ -1223,7 +1225,10 @@ pub fn run() {
                     "next" => {
                         let _ = app.emit_to("main", "amp:tray-cmd", "next");
                     }
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        camera::stop_all_cameras();
+                        app.exit(0);
+                    }
                     _ => {}
                 })
                 .build(app)?;
@@ -1249,7 +1254,9 @@ pub fn run() {
             set_bible_api_key,
             get_bible_api_key,
             delete_bible_api_key,
-            allow_bible_library_path
+            allow_bible_library_path,
+            camera::list_native_cameras,
+            camera::camera_poll_frame
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {

@@ -24,12 +24,14 @@ export function ZoomPipLayer({
   stageW,
   stageH,
   now,
+  muteMedia,
 }: {
   pip: ZoomPip;
   payload: LivePayload | null;
   stageW: number;
   stageH: number;
   now: number;
+  muteMedia?: boolean;
 }) {
   const boxW = stageW * pip.w;
   const boxH = (boxW * 9) / 16;
@@ -50,6 +52,7 @@ export function ZoomPipLayer({
           containerHeight={boxH}
           renderBackground
           mediaControls={false}
+          muteMedia={muteMedia}
         />
       );
     } else {

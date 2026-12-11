@@ -49,11 +49,15 @@ export function OutputComposition({
   stageH,
   now,
   pip,
+  muteMedia,
 }: {
   payload: LivePayload | null;
   stageW: number;
   stageH: number;
   now: number;
+  /** Silence slide/pip video audio — previews and the zoom window must
+   *  never double the audience's audio into the room. */
+  muteMedia?: boolean;
   /** Zoom output only — the audience never passes this, so the PIP layer
    *  can never leak onto the congregation's screen. */
   pip?: ZoomPip | null;
@@ -105,6 +109,7 @@ export function OutputComposition({
               containerHeight={stageH}
               renderBackground
               mediaControls={false}
+              muteMedia={muteMedia}
             />
           </motion.div>
         )}
@@ -143,7 +148,7 @@ export function OutputComposition({
           third always reads clean, above everything else. Hidden during
           blackout like the rest of the content. */}
       {pip && !payload?.blackout && !payload?.clearAll && (
-        <ZoomPipLayer pip={pip} payload={payload} stageW={stageW} stageH={stageH} now={now} />
+        <ZoomPipLayer pip={pip} payload={payload} stageW={stageW} stageH={stageH} now={now} muteMedia={muteMedia} />
       )}
       {/* Layer 4: the lyric overlay — independent of the slide beneath.
           Fades in when the song starts and out after the last line; line

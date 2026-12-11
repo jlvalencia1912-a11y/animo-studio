@@ -14,6 +14,7 @@ import { buildPayload } from "../workspace/useLiveBroadcast";
 import { OutputComposition } from "../workspace/OutputComposition";
 import { openAudienceWindow, openStageWindow, openZoomWindow, closeZoomWindow, isZoomWindowOpen } from "../workspace/outputWindow";
 import type { LivePayload } from "../workspace/liveSync";
+import { listCameras } from "../workspace/cameraStream";
 
 const PREVIEW_W = 960;
 const PREVIEW_H = 540;
@@ -37,7 +38,7 @@ function ZoomLivePreview({ payload, now, pip }: { payload: LivePayload | null; n
         className="absolute left-0 top-0 origin-top-left"
         style={{ width: PREVIEW_W, height: PREVIEW_H, transform: `scale(${scale})` }}
       >
-        <OutputComposition payload={payload} stageW={PREVIEW_W} stageH={PREVIEW_H} now={now} pip={pip} />
+        <OutputComposition payload={payload} stageW={PREVIEW_W} stageH={PREVIEW_H} now={now} pip={pip} muteMedia />
       </div>
     </div>
   );
@@ -60,7 +61,7 @@ function LivePreview({ payload, now }: { payload: LivePayload | null; now: numbe
         className="absolute left-0 top-0 origin-top-left"
         style={{ width: PREVIEW_W, height: PREVIEW_H, transform: `scale(${scale})` }}
       >
-        <OutputComposition payload={payload} stageW={PREVIEW_W} stageH={PREVIEW_H} now={now} />
+        <OutputComposition payload={payload} stageW={PREVIEW_W} stageH={PREVIEW_H} now={now} muteMedia />
       </div>
     </div>
   );
@@ -69,25 +70,17 @@ function LivePreview({ payload, now }: { payload: LivePayload | null; now: numbe
 interface CamDevice { deviceId: string; label: string }
 
 function useCameras() {
-  const [cams, setCams] = useState<CamDevice[]>([]);
+  const [cams, setCams] = useState<{ deviceId: string; label: string }[]>([]);
   useEffect(() => {
-    const refresh = async () => {
-      try {
-        const probe = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }).catch(() => null);
-        probe?.getTracks().forEach((t) => t.stop());
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        setCams(
-          devices
-            .filter((d) => d.kind === "videoinput")
-            .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Camera ${i + 1}` })),
-        );
-      } catch {
-        setCams([]);
-      }
+    let on = true;
+    // Shared enumeration — no rogue getUserMedia probe (those mute active
+    // camera streams in WKWebView).
+    listCameras().then((found: { deviceId: string; label: string }[]) => {
+      if (on) setCams(found);
+    });
+    return () => {
+      on = false;
     };
-    refresh();
-    navigator.mediaDevices?.addEventListener?.("devicechange", refresh);
-    return () => navigator.mediaDevices?.removeEventListener?.("devicechange", refresh);
   }, []);
   return cams;
 }
@@ -204,6 +197,10 @@ export function OutputsModule() {
     if (zoom.mode !== "independent") return audiencePayload;
     return {
       ...audiencePayload,
+      isLive: zoom.source ? true : audiencePayload.isLive,
+      slide: zoom.source ? null : audiencePayload.slide,
+      blackout: zoom.source ? false : audiencePayload.blackout,
+      clearAll: zoom.source ? false : audiencePayload.clearAll,
       source: zoom.source ? { ...zoom.source } : null,
       lyricsHidden: !zoom.showLyrics,
     };

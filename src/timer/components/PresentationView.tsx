@@ -229,6 +229,7 @@ function PresentationViewInner({
             <CameraVideo
               key={state.media.deviceId}
               deviceId={state.media.deviceId}
+              deviceLabel={state.media.deviceLabel}
               objectFit="cover"
               opacity={state.media.opacity}
             />

@@ -16,7 +16,14 @@ export interface OverlaySource {
 
 export function OverlaySourceLayer({ source }: { source: OverlaySource }) {
   if (source.kind === "camera") {
-    return <CameraVideo deviceId={source.value} objectFit="cover" className="absolute inset-0 h-full w-full" />;
+    return (
+      <CameraVideo
+        deviceId={source.value}
+        deviceLabel={source.label}
+        objectFit="cover"
+        className="absolute inset-0 h-full w-full"
+      />
+    );
   }
   if (source.kind === "video") {
     return (

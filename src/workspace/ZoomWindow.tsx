@@ -84,6 +84,19 @@ export function ZoomWindow() {
     ? independent
       ? {
           ...payload,
+          // TRUE independence: the zoom output's life does not depend on the
+          // audience being live — a chosen camera/video/image must render
+          // even while the congregation's screen is idle. The audience's
+          // slide is dropped entirely (never rendered hidden underneath —
+          // no wasted camera/video contention), and audience blackout /
+          // clear-all do not apply to an independent composition.
+          // Source chosen → fully independent of the audience (renders even
+          // while the congregation's screen is idle/blackout). No source →
+          // "Following deck": the slide renders as the audience's does.
+          isLive: zoom!.source ? true : payload.isLive,
+          slide: zoom!.source ? null : payload.slide,
+          blackout: zoom!.source ? false : payload.blackout,
+          clearAll: zoom!.source ? false : payload.clearAll,
           source: zoom!.source ? { ...zoom!.source } : null,
           // Independent lyrics control: the audience's remote hide/show
           // toggle does not apply here — only the zoom output's own flag.
@@ -110,6 +123,7 @@ export function ZoomWindow() {
           stageH={stage.height}
           now={now}
           pip={payload?.zoom?.pip ?? null}
+          muteMedia
         />
       </div>
     </div>
