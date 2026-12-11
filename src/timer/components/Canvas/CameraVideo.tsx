@@ -67,12 +67,16 @@ export function CameraVideo({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
-  const isMain = getCurrentWindow().label === "main";
+  const [useRemote, setUseRemote] = useState(false);
 
   useEffect(() => {
-    if (!isMain) return; // output windows render forwarded frames instead
+    if (useRemote) return;
     let cancelled = false;
     setFailed(false);
+    // Direct acquisition first — macOS happily opens one camera in several
+    // windows at once, and direct video is full-frame-rate with zero encode
+    // cost. Only when the OS refuses (some cameras/windows combinations are
+    // single-consumer) do we fall back to the hub's forwarded frames.
     acquireCamera(deviceId)
       .then((s) => {
         if (cancelled) {
@@ -85,14 +89,14 @@ export function CameraVideo({
         }
         s.getVideoTracks()[0]?.addEventListener("ended", () => setFailed(true));
       })
-      .catch(() => setFailed(true));
+      .catch(() => setUseRemote(true));
     return () => {
       cancelled = true;
       releaseCamera(deviceId);
     };
-  }, [deviceId, isMain]);
+  }, [deviceId, useRemote]);
 
-  if (!isMain) {
+  if (useRemote) {
     return (
       <RemoteCameraVideo deviceId={deviceId} objectFit={objectFit} opacity={opacity} className={className} />
     );
