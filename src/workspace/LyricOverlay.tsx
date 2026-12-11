@@ -58,7 +58,7 @@ export function LyricOverlay({
         alt=""
         draggable={false}
         style={{
-          ...box(0.5, 0.907, 1.02, 0.186, stageW, stageH),
+          ...box(0.5, 0.9088, 1.0, 0.1824, stageW, stageH),
           objectFit: "fill",
         }}
       />

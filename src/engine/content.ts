@@ -141,10 +141,10 @@ function bannerImage(): LogoConfig {
     id: uid(),
     file: "/lyrics/lyric-strip.png",
     x: 0.5,
-    y: 0.907, // bottom-anchored; width overscans 1% per side so the bar is
-    // truly edge-to-edge even when display aspect ratios differ slightly.
-    width: 1.02,
-    height: 0.186, // exact aspect match with the 1004x103 art — no letterbox
+    y: 0.9088, // bottom-anchored — the art is pre-cropped to its content,
+    // so exact fit is truly edge-to-edge with nothing clipped.
+    width: 1.0,
+    height: 0.1824, // exact aspect match with the 1004x103 art — no letterbox
 
     rotation: 0,
     opacity: 1,
