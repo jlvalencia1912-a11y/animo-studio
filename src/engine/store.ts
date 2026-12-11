@@ -77,6 +77,10 @@ interface EngineState {
       index: number;
       /** Lower-thirds design preset id — copied from the song at send time. */
       design?: string;
+      /** Broadcast-computed for custom artwork designs — never set in the
+       *  store itself, only in the outgoing payload. */
+      designImage?: string;
+      designDark?: boolean;
     };
     /** Remote-mappable hide/show for the lower third: the song position is
      *  fully preserved while hidden — unlike stop, this is a toggle. */
@@ -152,6 +156,12 @@ interface EngineState {
    *  modules (or restarting) never drops the operator's working context. */
   selectedSongId: string | null;
   selectSong: (id: string | null) => void;
+  /** User-imported lower-thirds artwork — full-stage transparent PNGs
+   *  conforming to the layout spec. Persisted; referenced by songs as
+   *  design "custom:<id>". */
+  customDesigns: { id: string; name: string; path: string; textDark: boolean }[];
+  addCustomDesign: (d: { name: string; path: string; textDark: boolean }) => string;
+  removeCustomDesign: (id: string) => void;
   /** Bulk-insert generated slides (bible passages, songs) as ONE undo step. */
   insertSlides: (presentationId: string, slides: Slide[], afterSlideId?: string) => void;
   /** Push an ad-hoc slide straight to the audience output without any
@@ -984,6 +994,14 @@ export const useEngineStore = create<EngineState>()(
       songs: [],
       selectedSongId: null,
       selectSong: (id) => set({ selectedSongId: id }),
+      customDesigns: [],
+      addCustomDesign: (d) => {
+        const id = uid();
+        set((s) => ({ customDesigns: [...s.customDesigns, { id, ...d }] }));
+        return id;
+      },
+      removeCustomDesign: (id) =>
+        set((s) => ({ customDesigns: s.customDesigns.filter((d) => d.id !== id) })),
       themes: BUILTIN_THEMES,
       hiddenBuiltinThemeIds: [],
 
@@ -1284,6 +1302,7 @@ export const useEngineStore = create<EngineState>()(
         seeded: s.seeded,
         songs: s.songs,
         selectedSongId: s.selectedSongId,
+        customDesigns: s.customDesigns,
         themes: s.themes.filter((t) => !t.builtin),
         hiddenBuiltinThemeIds: s.hiddenBuiltinThemeIds,
       }),

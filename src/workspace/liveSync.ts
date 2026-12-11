@@ -35,6 +35,10 @@ export interface LivePayload {
     lines: { text: string; isTitle: boolean }[];
     index: number;
     design?: string;
+    /** Resolved at broadcast time for custom artwork designs: the image file
+     *  path and whether the artwork's text zone needs dark text. */
+    designImage?: string;
+    designDark?: boolean;
   };
   /** Locked overlay source — video/image/camera rendered under the lyrics
    *  instead of the deck. Null/absent = FOLLOW PRESENT. */

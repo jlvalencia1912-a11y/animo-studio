@@ -86,7 +86,18 @@ function buildPayload(): LivePayload | null {
     clearAll: s.live.clearAll,
     tick: s.live.tick,
     timer,
-    lyrics: s.live.lyrics ? JSON.parse(JSON.stringify(s.live.lyrics)) : undefined,
+    lyrics: (() => {
+      if (!s.live.lyrics) return undefined;
+      const l = JSON.parse(JSON.stringify(s.live.lyrics)) as NonNullable<typeof s.live.lyrics>;
+      if (l.design?.startsWith("custom:")) {
+        const cd = s.customDesigns.find((d) => d.id === l.design!.slice(7));
+        if (cd) {
+          l.designImage = cd.path;
+          l.designDark = cd.textDark;
+        }
+      }
+      return l;
+    })(),
     source: s.live.source ? { ...s.live.source } : null,
     lyricsHidden: s.live.lyricsHidden ?? false,
   };

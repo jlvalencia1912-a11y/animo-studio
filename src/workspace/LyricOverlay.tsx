@@ -3,6 +3,7 @@
 // whatever content is live. It owns no media and never rebuilds the slide
 // underneath: stepping lines is a pure text swap in a persistent layer,
 // which is why video backgrounds keep playing uninterrupted.
+import { convertFileSrc } from "@tauri-apps/api/core";
 import type { LivePayload } from "./liveSync";
 import { designFor } from "./lyricDesigns";
 
@@ -50,6 +51,81 @@ export function LyricOverlay({
     margin: 0,
     userSelect: "none",
   };
+
+  // Full-stage artwork designs: the default banner, plus user imports.
+  // THE LAYOUT SPEC (shared by every full-stage design):
+  //   image ......... 16:9 transparent PNG covering the whole stage
+  //   text zone ..... center x 0.47, y 0.90, width 0.72 — keep it clear
+  //   badge circle .. center x 0.908, y 0.146 — number + caption go inside
+  const isCustom = lyrics.design?.startsWith("custom:");
+  const useMainBanner = !lyrics.design || lyrics.design === "banner-main";
+  if (useMainBanner || isCustom) {
+    const imgSrc = isCustom
+      ? lyrics.designImage
+        ? convertFileSrc(lyrics.designImage)
+        : "/lyrics/banner-main.png"
+      : "/lyrics/banner-main.png";
+    const darkText = isCustom ? !!lyrics.designDark : true;
+    const textColor = darkText ? "#0b2b5c" : "#ffffff";
+    const shadow = darkText ? "none" : "0 2px 6px rgba(0,0,0,0.65)";
+    return (
+      <div className="absolute inset-0" style={{ pointerEvents: "none" }}>
+        <img
+          src={imgSrc}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 h-full w-full"
+          style={{ objectFit: "fill" }}
+        />
+        {/* lyric line — spec text zone */}
+        <div
+          style={{
+            ...box(0.47, 0.9, 0.72, 0.09, stageW, stageH),
+            ...centerText,
+            color: textColor,
+            fontWeight: "bold",
+            fontStyle: isTitle ? "italic" : "normal",
+            fontSize: px(isTitle ? 17 : 14),
+            lineHeight: 1.2,
+            whiteSpace: "pre-wrap",
+            textShadow: shadow,
+          }}
+        >
+          {line.text}
+        </div>
+        {/* badge number + caption inside the spec circle */}
+        {lyrics.number != null && (
+          <>
+            <div
+              style={{
+                ...box(0.908, 0.118, 0.08, 0.06, stageW, stageH),
+                ...centerText,
+                color: "#ffffff",
+                fontWeight: "bold",
+                fontSize: px(15),
+                textShadow: "0 1px 4px rgba(0,0,0,0.45)",
+              }}
+            >
+              {lyrics.number}
+            </div>
+            <div
+              style={{
+                ...box(0.908, 0.168, 0.08, 0.035, stageW, stageH),
+                ...centerText,
+                color: "#ffffff",
+                fontWeight: "bold",
+                fontSize: px(4.5),
+                letterSpacing: 0.5,
+                textShadow: "0 1px 3px rgba(0,0,0,0.45)",
+              }}
+            >
+              {lyrics.book === "appendix" ? "APPENDIX" : "NEW SONG"}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   // CSS design presets — everything except the default Modern Church artwork.
   const design = designFor(lyrics.design);
