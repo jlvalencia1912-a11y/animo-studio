@@ -5,6 +5,7 @@ import { BackgroundRenderer } from "../timer/components/Canvas/BackgroundRendere
 import { slideToPresentationState } from "./sceneUtils";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onLiveState, notifyAudienceReady, emitAudienceNav, type LivePayload } from "./liveSync";
+import { LyricOverlay } from "./LyricOverlay";
 import { effectiveTimerState, liveTimerDisplaySeconds } from "../engine/timerRuntime";
 
 type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
@@ -117,6 +118,16 @@ export function AudienceWindow() {
   }, []);
 
   const slide = payload?.isLive ? payload.slide : null;
+  const lyrics = payload?.lyrics;
+  // The overlay shows whenever a live line exists — index one past the end
+  // means the song faded out. Blackout/clear-all hide it like any content.
+  const showLyrics = !!(
+    payload?.isLive &&
+    lyrics &&
+    lyrics.index < lyrics.lines.length &&
+    !payload?.blackout &&
+    !payload?.clearAll
+  );
   const transition: TransitionKind = slide?.transition ?? "fade";
   const v = variantsFor(transition);
   const showContent = slide && !payload?.blackout && !payload?.clearAll;
@@ -169,6 +180,25 @@ export function AudienceWindow() {
               className="absolute inset-0"
             >
               <BackgroundRenderer background={slide.background} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {/* Layer 4: the lyric overlay — independent of the slide beneath.
+            Fades in when the song starts and out after the last line; line
+            steps inside it are pure text swaps, so nothing underneath ever
+            restarts. */}
+        <AnimatePresence>
+          {showLyrics && lyrics && (
+            <motion.div
+              key="lyric-overlay"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.45, ease: "easeInOut" }}
+              className="absolute inset-0"
+              style={{ pointerEvents: "none" }}
+            >
+              <LyricOverlay lyrics={lyrics} stageW={stage.width} stageH={stage.height} />
             </motion.div>
           )}
         </AnimatePresence>

@@ -127,9 +127,9 @@ export function SongsModule() {
   const sendAdhocSlideLive = useEngineStore((s) => s.sendAdhocSlideLive);
   const importSongs = useEngineStore((s) => s.importSongs);
   const sendSongLive = useEngineStore((s) => s.sendSongLive);
-  const liveGoToAdhoc = useEngineStore((s) => s.liveGoToAdhoc);
-  const liveAdhocSongId = useEngineStore((s) => s.live.adhocSongId);
-  const liveSlideIndex = useEngineStore((s) => s.live.slideIndex);
+  const lyricsGoTo = useEngineStore((s) => s.lyricsGoTo);
+  const liveLyricsSongId = useEngineStore((s) => s.live.lyrics?.songId);
+  const liveLyricsIndex = useEngineStore((s) => s.live.lyrics?.index);
   const liveIsLive = useEngineStore((s) => s.live.isLive);
 
   const [search, setSearch] = useState("");
@@ -219,9 +219,11 @@ export function SongsModule() {
   // Live-line tracking: the adhoc queue only contains non-empty sections,
   // so map queue index ↔ section index through the same filter.
   const playableIds = song ? song.sections.filter((x) => x.text.trim()).map((x) => x.id) : [];
-  const thisSongIsLive = !!(song && liveIsLive && liveAdhocSongId === song.id);
+  const thisSongIsLive = !!(song && liveIsLive && liveLyricsSongId === song.id);
   const liveSectionId =
-    thisSongIsLive && liveSlideIndex < playableIds.length ? playableIds[liveSlideIndex] : null;
+    thisSongIsLive && liveLyricsIndex != null && liveLyricsIndex < playableIds.length
+      ? playableIds[liveLyricsIndex]
+      : null;
 
   const moveSection = (index: number, dir: -1 | 1) => {
     if (!song) return;
@@ -385,7 +387,7 @@ export function SongsModule() {
                 // navigation handler, not move a text caret.
                 (document.activeElement as HTMLElement | null)?.blur?.();
                 ensureAudienceWindow();
-                sendSongLive(songSlides(song), song.id);
+                sendSongLive(song);
               }}
               disabled={!usableSlides}
               title="Send the whole song live — title first, then walk the lines with the remote"
@@ -440,13 +442,18 @@ export function SongsModule() {
                     <div className="flex-1" />
                     <button
                       onClick={() => {
+                        const queueIndex = playableIds.indexOf(section.id);
+                        if (queueIndex < 0) return;
                         if (thisSongIsLive) {
                           // Song already live: jump the audience straight to
-                          // this line within the queue.
-                          const queueIndex = playableIds.indexOf(section.id);
-                          if (queueIndex >= 0) liveGoToAdhoc(queueIndex);
+                          // this line within the overlay.
+                          lyricsGoTo(queueIndex);
                         } else {
-                          sendAdhocSlideLive(songSlideForSection(song, section));
+                          // Not live yet: start the song AT this line — the
+                          // operator can still step to the rest from here.
+                          (document.activeElement as HTMLElement | null)?.blur?.();
+                          ensureAudienceWindow();
+                          sendSongLive(song, queueIndex);
                         }
                       }}
                       disabled={!section.text.trim()}

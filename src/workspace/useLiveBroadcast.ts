@@ -86,6 +86,7 @@ function buildPayload(): LivePayload | null {
     clearAll: s.live.clearAll,
     tick: s.live.tick,
     timer,
+    lyrics: s.live.lyrics ? JSON.parse(JSON.stringify(s.live.lyrics)) : undefined,
   };
 }
 

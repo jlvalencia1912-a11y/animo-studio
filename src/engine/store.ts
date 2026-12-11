@@ -6,6 +6,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { Presentation, Slide, Song } from "./types";
 import { uid } from "./types";
 import { blankPresentation, presentationFromPreset, readTimerPresets } from "./migrate";
+import { cleanSlide } from "./content";
 import { BUILTIN_THEMES, applyThemeToSlide as reskinSlide, themeFromSlide } from "./themes";
 import { presentationFromTemplate } from "./templates";
 import type { Theme } from "./types";
@@ -63,6 +64,18 @@ interface EngineState {
     /** Which library song the adhoc queue is playing — lets the Songs panel
      *  highlight the live line. */
     adhocSongId?: string;
+    /** Independent lyric overlay — the lower third floats ABOVE whatever the
+     *  live slide is. Lines step without touching the underlying slide, so
+     *  backgrounds and videos never restart or stutter when lyrics advance.
+     *  index may reach lines.length: one past the end = faded out. */
+    lyrics?: {
+      songId?: string;
+      title: string;
+      number?: number;
+      book?: "new-song" | "appendix";
+      lines: { text: string; isTitle: boolean }[];
+      index: number;
+    };
     timer: LiveTimerRuntime;
   };
   goLive: () => void;
@@ -123,12 +136,13 @@ interface EngineState {
   /** Push an ad-hoc slide straight to the audience output without any
    *  presentation context — the songs module's direct send-to-audience. */
   sendAdhocSlideLive: (slide: Slide) => void;
-  /** Send a whole sequence live ad-hoc (song: title first, then lines).
-   *  Remote keys walk the queue; regular deck navigation is unaffected. */
-  sendSongLive: (slides: Slide[], songId?: string) => void;
-  /** Jump the ad-hoc queue to a specific line — clicking a line in the
+  /** Send a song live as the lyric overlay: title first, then one line per
+   *  step. The underlying slide becomes a clean background plate (the song's
+   *  own background if it has one) — the lyrics themselves never touch it. */
+  sendSongLive: (song: Song, startIndex?: number) => void;
+  /** Jump the live lyric overlay to a specific line — clicking a line in the
    *  Songs panel while that song is live. */
-  liveGoToAdhoc: (index: number) => void;
+  lyricsGoTo: (index: number) => void;
 
   // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
   themes: Theme[];
@@ -546,6 +560,7 @@ export const useEngineStore = create<EngineState>()(
             slide: cloneSlide(startSlide),
             adhocSlides: undefined,
             adhocSongId: undefined,
+            lyrics: undefined,
             timer: freshLiveTimer(),
           },
         }));
@@ -559,6 +574,7 @@ export const useEngineStore = create<EngineState>()(
             blackout: false,
             clearAll: false,
             slide: null,
+            lyrics: undefined,
             timer: freshLiveTimer(),
           },
         })),
@@ -566,6 +582,21 @@ export const useEngineStore = create<EngineState>()(
       liveNext: () =>
         set((st) => {
           if (navThrottled()) return st;
+          // The lyric overlay owns navigation whenever it's up — advancing
+          // steps lines, and one step past the last line fades everything
+          // out (index one past the end). ← can still restore the last line.
+          if (st.live.lyrics) {
+            const len = st.live.lyrics.lines.length;
+            const next = Math.min(len, st.live.lyrics.index + 1);
+            if (next === st.live.lyrics.index) return st;
+            return {
+              live: {
+                ...st.live,
+                lyrics: { ...st.live.lyrics, index: next },
+                tick: st.live.tick + 1,
+              },
+            };
+          }
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
             // One step PAST the last line fades everything out — banner,
             // badge and lyrics dim away together, ending the song cleanly.
@@ -615,6 +646,21 @@ export const useEngineStore = create<EngineState>()(
       livePrev: () =>
         set((st) => {
           if (navThrottled()) return st;
+          if (st.live.lyrics) {
+            const len = st.live.lyrics.lines.length;
+            const idx = st.live.lyrics.index;
+            // From the faded-out position one past the end, ← brings back
+            // the last line rather than skipping it.
+            const prev = idx >= len ? len - 1 : Math.max(0, idx - 1);
+            if (prev === idx) return st;
+            return {
+              live: {
+                ...st.live,
+                lyrics: { ...st.live.lyrics, index: prev },
+                tick: st.live.tick + 1,
+              },
+            };
+          }
           if (!st.live.presentationId && st.live.adhocSlides?.length) {
             const len = st.live.adhocSlides.length;
             // From the faded-out position one past the end, ← brings back
@@ -1037,20 +1083,26 @@ export const useEngineStore = create<EngineState>()(
             slide: cloneSlide(slide),
             adhocSlides: undefined,
             adhocSongId: undefined,
+            lyrics: undefined,
             timer: freshLiveTimer(),
             tick: st.live.tick + 1,
           },
         })),
 
-      sendSongLive: (slides, songId) => {
-        if (!slides.length) return;
-        // One shared id across the whole queue: the audience output keys its
-        // slide container by id, so stepping lines never remounts it — lines
-        // cut over instantly while the banner and badge hold steady. The
-        // fade still happens where it should: mounting the first slide (in)
-        // and clearing after the last line (out).
-        const queueId = uid();
-        const queue = slides.map((s) => ({ ...s, id: queueId }));
+      sendSongLive: (song, startIndex = 0) => {
+        const lines = song.sections
+          .filter((s) => s.text.trim().length > 0)
+          .map((s) => ({
+            text: s.text.trim(),
+            isTitle: /^title$/i.test(s.label.trim()),
+          }));
+        if (!lines.length) return;
+        // The plate underneath: a clean slide carrying only the background —
+        // the song's own when one is chosen, the default scene otherwise.
+        // Nothing on it ever changes while lyrics step, so video and motion
+        // backgrounds play uninterrupted.
+        const plate = cleanSlide("song", song.title);
+        if (song.background) plate.background = { ...song.background };
         set((st) => ({
           live: {
             ...st.live,
@@ -1060,31 +1112,37 @@ export const useEngineStore = create<EngineState>()(
             blackout: false,
             clearAll: false,
             mediaPlaying: null,
-            slide: cloneSlide(queue[0]),
-            adhocSlides: queue,
-            adhocSongId: songId,
+            slide: plate,
+            adhocSlides: undefined,
+            adhocSongId: undefined,
+            lyrics: {
+              songId: song.id,
+              title: song.title,
+              number: song.number,
+              book: song.book,
+              lines,
+              index: Math.max(0, Math.min(lines.length - 1, startIndex)),
+            },
             timer: freshLiveTimer(),
             tick: st.live.tick + 1,
           },
         }));
       },
 
-      liveGoToAdhoc: (index) =>
+      lyricsGoTo: (index) =>
         set((st) => {
-          const queue = st.live.adhocSlides;
-          if (st.live.presentationId || !queue?.length) return st;
-          const idx = Math.max(0, Math.min(queue.length - 1, index));
+          if (!st.live.lyrics) return st;
+          const len = st.live.lyrics.lines.length;
+          const idx = Math.max(0, Math.min(len - 1, index));
           return {
             live: {
               ...st.live,
-              slideIndex: idx,
+              lyrics: { ...st.live.lyrics, index: idx },
               tick: st.live.tick + 1,
-              mediaPlaying: null,
-              slide: cloneSlide(queue[idx]),
-              timer: freshLiveTimer(),
             },
           };
         }),
+
     }),
     {
       name: "animo-studio-engine",

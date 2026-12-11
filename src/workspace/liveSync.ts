@@ -25,6 +25,16 @@ export interface LivePayload {
   clearAll: boolean;
   tick: number;
   timer: LiveTimerRuntime;
+  /** Independent lyric overlay state — rendered as its own layer above the
+   *  slide, so stepping lines never touches the underlying content. */
+  lyrics?: {
+    songId?: string;
+    title: string;
+    number?: number;
+    book?: "new-song" | "appendix";
+    lines: { text: string; isTitle: boolean }[];
+    index: number;
+  };
 }
 
 export function broadcastLiveState(payload: LivePayload): void {
