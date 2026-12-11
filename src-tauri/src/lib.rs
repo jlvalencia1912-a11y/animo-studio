@@ -1126,6 +1126,8 @@ pub fn run() {
         .setup(|app| {
             start_media_server();
             start_pip_watcher(app.handle().clone());
+            // TEMP-DEBUG camera self-test
+            camera::selftest_start(&app.handle(), "FaceTime HD Camera");
 
             // The window-state plugin faithfully restores whatever geometry
             // was last saved — including geometry captured on an external

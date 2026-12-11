@@ -53,9 +53,11 @@ fn enumerate_ffmpeg_cameras(ffmpeg: &PathBuf) -> Vec<NativeCamera> {
             .stderr(Stdio::piped());
         apply_no_window(&mut cmd);
         let Ok(out) = cmd.output() else {
+            let _ = std::fs::write("/tmp/animo_enum.log", "ffmpeg spawn/output failed");
             return Vec::new();
         };
         let stderr = String::from_utf8_lossy(&out.stderr);
+        let _ = std::fs::write("/tmp/animo_enum.log", format!("status={:?}\n{}", out.status.code(), stderr));
         let mut in_video = false;
         let mut cams = Vec::new();
         for line in stderr.lines() {
@@ -70,13 +72,15 @@ fn enumerate_ffmpeg_cameras(ffmpeg: &PathBuf) -> Vec<NativeCamera> {
                 continue;
             }
             // Format: [AVFoundation indev @ 0x...] [0] FaceTime HD Camera
-            if let Some(after_ctx) = line.split(']').nth(1) {
-                if let Some(open_br) = after_ctx.find('[') {
-                    let rest = &after_ctx[open_br + 1..];
-                    if let Some(close_br) = rest.find(']') {
-                        let idx = rest[..close_br].trim().to_string();
-                        let name = rest[close_br + 1..].trim().to_string();
-                        if !name.is_empty() && !name.starts_with("Capture screen") {
+            // (splitting on ']' consumes the delimiters — find the first close
+            // bracket instead, then parse "[idx] name" from what follows it)
+            if let Some(first_close) = line.find(']') {
+                let t = line[first_close + 1..].trim();
+                if t.starts_with('[') {
+                    if let Some(close_br) = t.find(']') {
+                        let idx = t[1..close_br].trim().to_string();
+                        let name = t[close_br + 1..].trim().to_string();
+                        if !idx.is_empty() && !name.is_empty() && !name.starts_with("Capture screen") {
                             cams.push(NativeCamera { index: idx, name });
                         }
                     }
@@ -180,6 +184,14 @@ fn match_camera_index(cams: &[NativeCamera], query: &str) -> Option<String> {
     None
 }
 
+fn dbglog(camera_name: &str, msg: &str) {
+    let safe: String = camera_name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(format!("/tmp/animo_dbg_{}.log", safe)) {
+        use std::io::Write;
+        let _ = writeln!(f, "{} {}", now_ms(), msg);
+    }
+}
+
 fn spawn_ffmpeg_attempt(ffmpeg: &PathBuf, dev_index: &str, attempt: usize) -> Option<Child> {
     let mut cmd = Command::new(ffmpeg);
     cmd.args([
@@ -273,6 +285,7 @@ fn run_camera_worker(ffmpeg: PathBuf, camera_name: String, slot: Arc<CameraSlot>
         idx = match_camera_index(&cams, &camera_name);
     }
     let Some(dev_index) = idx else {
+        dbglog(&camera_name, "DEVICE-NOT-IN-LIST");
         // Not a native ffmpeg-visible device (e.g. macOS Continuity Desk View):
         // signal frontend immediately so it falls back to WebKit capture.
         slot.unsupported.store(true, Ordering::SeqCst);
@@ -292,9 +305,12 @@ fn run_camera_worker(ffmpeg: PathBuf, camera_name: String, slot: Arc<CameraSlot>
         if slot.stop.load(Ordering::Relaxed) {
             break;
         }
+        dbglog(&camera_name, &format!("spawning attempt={} dev={}", attempt, dev_index));
         let Some(mut child) = spawn_ffmpeg_attempt(&ffmpeg, &dev_index, attempt) else {
+            dbglog(&camera_name, "spawn failed");
             continue;
         };
+        dbglog(&camera_name, "spawned ok");
         let Some(mut stdout) = child.stdout.take() else {
             let _ = child.kill();
             let _ = child.wait();
@@ -329,8 +345,14 @@ fn run_camera_worker(ffmpeg: PathBuf, camera_name: String, slot: Arc<CameraSlot>
                 break;
             }
             match stdout.read(&mut chunk) {
-                Ok(0) | Err(_) => break,
+                Ok(0) | Err(_) => {
+                    dbglog(&camera_name, "stdout eof/err");
+                    break
+                },
                 Ok(n) => {
+                    if !produced_any && buf.is_empty() {
+                        dbglog(&camera_name, &format!("first read {} bytes", n));
+                    }
                     buf.extend_from_slice(&chunk[..n]);
                     loop {
                         let Some(soi) = find_soi(&buf) else {
@@ -352,6 +374,18 @@ fn run_camera_worker(ffmpeg: PathBuf, camera_name: String, slot: Arc<CameraSlot>
                         };
                         let frame: Vec<u8> = buf.drain(..=eoi + 1).collect();
                         produced_any = true;
+                        // TEMP-DEBUG: dump parse status so the pipeline can be verified externally
+                        {
+                            let n = slot.seq.load(Ordering::Relaxed) + 1;
+                            if n % 15 == 1 {
+                                let safe: String = camera_name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+                                let _ = std::fs::write(format!("/tmp/animo_hub_{}.jpg", safe), &frame);
+                                let _ = std::fs::write(
+                                    format!("/tmp/animo_hub_{}.status", safe),
+                                    format!("seq={} len={}", n, frame.len()),
+                                );
+                            }
+                        }
                         if let Ok(mut guard) = slot.latest.write() {
                             *guard = Some(Arc::new(frame));
                         }
@@ -452,6 +486,28 @@ pub fn camera_poll_frame(
         }
     }
     tauri::ipc::Response::new(Vec::new())
+}
+
+/// TEMP-DEBUG: spawn a worker for the given camera with no frontend involvement,
+/// to isolate whether capture+parse works inside the app context at all.
+pub fn selftest_start(app: &tauri::AppHandle, camera_name: &str) {
+    let key = camera_name.trim().to_string();
+    let mut map = slots().lock().unwrap();
+    if map.contains_key(&key) {
+        return;
+    }
+    let s = Arc::new(CameraSlot {
+        seq: AtomicU64::new(0),
+        latest: RwLock::new(None),
+        last_polled_ms: AtomicU64::new(now_ms()),
+        unsupported: AtomicBool::new(false),
+        stop: AtomicBool::new(false),
+    });
+    map.insert(key.clone(), Arc::clone(&s));
+    let ffmpeg = crate::resolve_binary(app, "ffmpeg");
+    let s_worker = Arc::clone(&s);
+    let key_worker = key.clone();
+    std::thread::spawn(move || run_camera_worker(ffmpeg, key_worker, s_worker));
 }
 
 pub fn stop_all_cameras() {
