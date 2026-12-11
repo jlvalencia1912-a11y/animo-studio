@@ -39,6 +39,11 @@ export function RemoteSection() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Bare modifiers are never real buttons — some clickers leak them
+      // (Logitech's F5/Esc button dead-ends as a lone Shift on macOS), and
+      // capturing one would fire on every capital letter the operator types.
+      const bareModifier = ["Shift", "Control", "Alt", "Meta"].includes(e.key);
+      if (capturing && bareModifier) return;
       if (capturing) {
         // Assign — and stop the press from also navigating the live output.
         e.preventDefault();

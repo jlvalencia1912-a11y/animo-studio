@@ -14,6 +14,8 @@ function matches(list: RemoteKey[], key: string, code: string): boolean {
 /** Process one remote/keyboard button. Returns true when the key was
  *  claimed by a remote action (caller should preventDefault). */
 export function handleRemoteKey(key: string, code: string): boolean {
+  // Bare modifier presses are leakage, not buttons — never actionable.
+  if (["Shift", "Control", "Alt", "Meta"].includes(key)) return false;
   const rc = useAppStore.getState().remote;
   const st = useEngineStore.getState();
 
