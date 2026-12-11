@@ -138,8 +138,8 @@ export function LyricOverlay({
           src={imgSrc}
           alt=""
           draggable={false}
-          className="absolute inset-x-0 bottom-0 w-full"
-          style={{ objectFit: "fill", height: stageH * 1.09 }}
+          className="absolute inset-0 h-full w-full"
+          style={{ objectFit: "fill" }}
         />
         {/* lyric line — spec text zone, auto-fitted so two-line wraps stay
             inside the strip */}
@@ -154,21 +154,10 @@ export function LyricOverlay({
         {/* badge number + caption inside the spec circle */}
         {lyrics.number != null && (
           <>
+            {/* book caption above the number */}
             <div
               style={{
-                ...box(0.908, 0.118, 0.08, 0.06, stageW, stageH),
-                ...centerText,
-                color: "#ffffff",
-                fontWeight: "bold",
-                fontSize: px(15),
-                textShadow: "0 1px 4px rgba(0,0,0,0.45)",
-              }}
-            >
-              {lyrics.number}
-            </div>
-            <div
-              style={{
-                ...box(0.908, 0.168, 0.08, 0.035, stageW, stageH),
+                ...box(0.908, 0.095, 0.08, 0.032, stageW, stageH),
                 ...centerText,
                 color: "#ffffff",
                 fontWeight: "bold",
@@ -179,6 +168,35 @@ export function LyricOverlay({
             >
               {lyrics.book === "appendix" ? "APPENDIX" : "NEW SONG"}
             </div>
+            <div
+              style={{
+                ...box(0.908, 0.148, 0.08, 0.06, stageW, stageH),
+                ...centerText,
+                color: "#ffffff",
+                fontWeight: "bold",
+                fontSize: px(15),
+                textShadow: "0 1px 4px rgba(0,0,0,0.45)",
+              }}
+            >
+              {lyrics.number}
+            </div>
+            {/* Appendix songs are the appendix OF the New Song book — the
+                second caption underneath says so */}
+            {lyrics.book === "appendix" && (
+              <div
+                style={{
+                  ...box(0.908, 0.192, 0.08, 0.03, stageW, stageH),
+                  ...centerText,
+                  color: "#ffffff",
+                  fontWeight: "bold",
+                  fontSize: px(4),
+                  letterSpacing: 0.5,
+                  textShadow: "0 1px 3px rgba(0,0,0,0.45)",
+                }}
+              >
+                NEW SONG
+              </div>
+            )}
           </>
         )}
       </div>
