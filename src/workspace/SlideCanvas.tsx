@@ -127,7 +127,13 @@ export function SlideCanvas({
         });
       } else {
         const width = Math.max(0.03, b.width + dx);
-        const height = Math.max(0.03, b.height + dy);
+        let height = Math.max(0.03, b.height + dy);
+        // Cameras keep their aspect: a stretched box would just crop the
+        // feed anyway (object-fit cover), so the box itself stays 16:9-ish —
+        // width drives, height follows the starting ratio.
+        if (drag.key === "media" && slide.media.fileType === "camera") {
+          height = Math.max(0.03, width * (b.height / b.width));
+        }
         mutateRef.current(drag.key, { left: b.left, top: b.top, width, height });
         // ProPresenter feel: the text grows with the box
         if (drag.startFontSize != null) {
