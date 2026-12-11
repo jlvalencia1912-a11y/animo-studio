@@ -87,6 +87,7 @@ function buildPayload(): LivePayload | null {
     tick: s.live.tick,
     timer,
     lyrics: s.live.lyrics ? JSON.parse(JSON.stringify(s.live.lyrics)) : undefined,
+    source: s.live.source ? { ...s.live.source } : null,
   };
 }
 

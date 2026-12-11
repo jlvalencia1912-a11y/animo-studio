@@ -76,6 +76,18 @@ interface EngineState {
       lines: { text: string; isTitle: boolean }[];
       index: number;
     };
+    /** Locked overlay source — what sits UNDER the lyrics instead of the
+     *  deck when the operator picks one (a video file, an image, or a live
+     *  camera). Null = FOLLOW PRESENT: the deck slide is the underneath.
+     *  Independent of the slide like the lyrics layer, so deck navigation
+     *  never restarts a video or camera feed. */
+    source?: {
+      kind: "video" | "image" | "camera";
+      /** file path (video/image) or camera deviceId */
+      value: string;
+      label: string;
+      muted?: boolean;
+    } | null;
     timer: LiveTimerRuntime;
   };
   goLive: () => void;
@@ -151,6 +163,9 @@ interface EngineState {
    *  screen) — for ending a song early without stepping through every
    *  remaining line. The underlying slide/deck is untouched. */
   lyricsStop: () => void;
+  /** Lock an overlay source under the lyrics (video/image/camera) — or
+   *  null to return to FOLLOW PRESENT, where the deck is the underneath. */
+  setOverlaySource: (source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null) => void;
 
   // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
   themes: Theme[];
@@ -1180,6 +1195,11 @@ export const useEngineStore = create<EngineState>()(
           if (!st.live.lyrics) return st;
           return { live: { ...st.live, lyrics: undefined, tick: st.live.tick + 1 } };
         }),
+
+      setOverlaySource: (source) =>
+        set((st) => ({
+          live: { ...st.live, source, tick: st.live.tick + 1 },
+        })),
 
     }),
     {

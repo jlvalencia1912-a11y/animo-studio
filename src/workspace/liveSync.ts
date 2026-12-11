@@ -35,6 +35,14 @@ export interface LivePayload {
     lines: { text: string; isTitle: boolean }[];
     index: number;
   };
+  /** Locked overlay source — video/image/camera rendered under the lyrics
+   *  instead of the deck. Null/absent = FOLLOW PRESENT. */
+  source?: {
+    kind: "video" | "image" | "camera";
+    value: string;
+    label: string;
+    muted?: boolean;
+  } | null;
 }
 
 export function broadcastLiveState(payload: LivePayload): void {

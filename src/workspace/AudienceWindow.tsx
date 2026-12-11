@@ -6,6 +6,7 @@ import { slideToPresentationState } from "./sceneUtils";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onLiveState, notifyAudienceReady, emitAudienceNav, type LivePayload } from "./liveSync";
 import { LyricOverlay } from "./LyricOverlay";
+import { OverlaySourceLayer } from "./OverlaySourceLayer";
 import { effectiveTimerState, liveTimerDisplaySeconds } from "../engine/timerRuntime";
 
 type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
@@ -128,6 +129,10 @@ export function AudienceWindow() {
     !payload?.blackout &&
     !payload?.clearAll
   );
+  // Layer 2: the locked overlay source sits between the deck and the
+  // lyrics. Keyed by its identity so a video/camera never restarts when
+  // anything else in the payload changes — only when the source itself does.
+  const source = payload?.isLive && !payload?.blackout && !payload?.clearAll ? payload?.source : null;
   const transition: TransitionKind = slide?.transition ?? "fade";
   const v = variantsFor(transition);
   const showContent = slide && !payload?.blackout && !payload?.clearAll;
@@ -180,6 +185,24 @@ export function AudienceWindow() {
               className="absolute inset-0"
             >
               <BackgroundRenderer background={slide.background} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {/* Layer 2: locked overlay source — covers the deck visually while
+            the deck keeps running underneath (audio/context preserved), so
+            removing the source is an instant cut back to FOLLOW PRESENT. */}
+        <AnimatePresence>
+          {source && (
+            <motion.div
+              key={`source-${source.kind}-${source.value}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.45, ease: "easeInOut" }}
+              className="absolute inset-0"
+              style={{ pointerEvents: "none" }}
+            >
+              <OverlaySourceLayer source={source} />
             </motion.div>
           )}
         </AnimatePresence>
