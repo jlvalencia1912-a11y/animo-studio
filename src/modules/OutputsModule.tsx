@@ -20,6 +20,29 @@ const PREVIEW_H = 540;
 
 /** Scaled-down live preview of a composition — renders the REAL output
  *  layers, so what you see in the card is what the destination shows. */
+function ZoomLivePreview({ payload, now, pip }: { payload: LivePayload | null; now: number; pip: import("../workspace/ZoomPipLayer").ZoomPip | null }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.25);
+  useEffect(() => {
+    const update = () => {
+      if (boxRef.current) setScale(boxRef.current.clientWidth / PREVIEW_W);
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return (
+    <div ref={boxRef} className="relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-black">
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{ width: PREVIEW_W, height: PREVIEW_H, transform: `scale(${scale})` }}
+      >
+        <OutputComposition payload={payload} stageW={PREVIEW_W} stageH={PREVIEW_H} now={now} pip={pip} />
+      </div>
+    </div>
+  );
+}
+
 function LivePreview({ payload, now }: { payload: LivePayload | null; now: number }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.25);
@@ -69,6 +92,74 @@ function useCameras() {
   return cams;
 }
 
+
+/** Interactive PIP position editor — sits exactly over the zoom preview,
+ *  so dragging the box here IS dragging it on the output. Fractional
+ *  coordinates mean the scaled preview and the real window never disagree. */
+function PipEditor({
+  pip,
+  onChange,
+}: {
+  pip: { x: number; y: number; w: number };
+  onChange: (x: number, y: number, w: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ mode: "move" | "resize"; startX: number; startY: number; x: number; y: number; w: number } | null>(null);
+
+  const begin = (e: React.PointerEvent, mode: "move" | "resize") => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag.current = { mode, startX: e.clientX, startY: e.clientY, x: pip.x, y: pip.y, w: pip.w };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const box = ref.current;
+    if (!d || !box) return;
+    const cw = box.clientWidth;
+    const ch = box.clientHeight;
+    if (d.mode === "move") {
+      const h = (d.w * cw * 9) / 16 / ch; // height fraction at current width
+      const nx = d.x + (e.clientX - d.startX) / cw;
+      const ny = d.y + (e.clientY - d.startY) / ch;
+      onChange(Math.min(1 - d.w, Math.max(0, nx)), Math.min(1 - h, Math.max(0, ny)), d.w);
+    } else {
+      const nw = Math.min(0.6, Math.max(0.08, d.w + (e.clientX - d.startX) / cw));
+      // clamp so the box never grows past the stage edge
+      const wClamped = Math.min(nw, 1 - d.x);
+      const hFrac = (wClamped * cw * 9) / 16 / ch;
+      onChange(d.x, Math.min(d.y, 1 - hFrac), wClamped);
+    }
+  };
+  const end = () => {
+    drag.current = null;
+  };
+
+  return (
+    <div ref={ref} className="pointer-events-none absolute inset-0 z-10">
+      <div
+        className="pointer-events-auto absolute cursor-move rounded-lg ring-2 ring-accent"
+        style={{
+          left: `${pip.x * 100}%`,
+          top: `${pip.y * 100}%`,
+          width: `${pip.w * 100}%`,
+          aspectRatio: "16 / 9",
+        }}
+        onPointerDown={(e) => begin(e, "move")}
+        onPointerMove={move}
+        onPointerUp={end}
+      >
+        <div
+          className="absolute -bottom-1.5 -right-1.5 h-4 w-4 cursor-nwse-resize rounded-full border-2 border-accent bg-background"
+          onPointerDown={(e) => begin(e, "resize")}
+          onPointerMove={move}
+          onPointerUp={end}
+        />
+      </div>
+    </div>
+  );
+}
+
 function LiveDot({ active, label }: { active: boolean; label: string }) {
   return (
     <span className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
@@ -87,9 +178,11 @@ export function OutputsModule() {
   const setZoomMode = useEngineStore((s) => s.setZoomMode);
   const setZoomSource = useEngineStore((s) => s.setZoomSource);
   const setZoomShowLyrics = useEngineStore((s) => s.setZoomShowLyrics);
+  const setZoomPip = useEngineStore((s) => s.setZoomPip);
   const [now, setNow] = useState(() => Date.now());
   const [zoomOpen, setZoomOpen] = useState(false);
   const [camMenuOpen, setCamMenuOpen] = useState(false);
+  const [pipCamMenuOpen, setPipCamMenuOpen] = useState(false);
   const cams = useCameras();
 
   useEffect(() => {
@@ -181,7 +274,15 @@ export function OutputsModule() {
               </button>
             )}
           </div>
-          <LivePreview payload={zoomPayload} now={now} />
+          <div className="relative">
+            <ZoomLivePreview payload={zoomPayload} now={now} pip={zoom.pip} />
+            {zoom.pip && (
+              <PipEditor
+                pip={zoom.pip}
+                onChange={(x, y, w) => setZoomPip({ ...zoom.pip!, x, y, w })}
+              />
+            )}
+          </div>
 
           {/* mode selector */}
           <div className="flex items-center gap-2">
@@ -212,6 +313,76 @@ export function OutputsModule() {
               {zoom.showLyrics ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
               Lyrics {zoom.showLyrics ? "on" : "off"}
             </button>
+          </div>
+
+
+          {/* picture-in-picture picker — available in both modes */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">PIP</span>
+            {zoom.pip ? (
+              <>
+                <span className="flex items-center gap-1.5 rounded-lg bg-surface px-2 py-1 text-[11px] text-foreground">
+                  {zoom.pip.label}
+                  <button onClick={() => setZoomPip(null)} className="rounded p-0.5 hover:bg-surface-hover" title="Remove PIP">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+                <span className="text-[10px] text-muted-foreground">drag the box on the preview to move / resize</span>
+              </>
+            ) : (
+              <span className="text-[10px] text-muted-foreground">Off</span>
+            )}
+            <button
+              onClick={() => setZoomPip({ kind: "deck", value: "", label: "Current slide", x: 0.66, y: 0.6, w: 0.3 })}
+              className={btn}
+              title="The live slide in miniature — camera big + slides in the corner, or inverse"
+            >
+              <MonitorPlay className="h-3.5 w-3.5" /> Slide
+            </button>
+            <button
+              onClick={async () => {
+                const picked = await open({ multiple: false, filters: [{ name: "Videos", extensions: ["mp4", "mov", "m4v", "webm", "mkv"] }] });
+                if (picked && typeof picked === "string")
+                  setZoomPip({ kind: "video", value: picked, label: picked.split(/[\\/]/).pop() ?? picked, x: 0.66, y: 0.6, w: 0.3 });
+              }}
+              className={btn}
+            >
+              <Video className="h-3.5 w-3.5" /> Video…
+            </button>
+            <button
+              onClick={async () => {
+                const picked = await open({ multiple: false, filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
+                if (picked && typeof picked === "string")
+                  setZoomPip({ kind: "image", value: picked, label: picked.split(/[\\/]/).pop() ?? picked, x: 0.66, y: 0.6, w: 0.3 });
+              }}
+              className={btn}
+            >
+              <ImageIcon className="h-3.5 w-3.5" /> Image…
+            </button>
+            <div className="relative">
+              <button onClick={() => setPipCamMenuOpen((v) => !v)} className={btn}>
+                <Camera className="h-3.5 w-3.5" /> Camera <ChevronDown className="h-3 w-3" />
+              </button>
+              {pipCamMenuOpen && (
+                <div className="absolute left-0 top-full z-20 mt-1 w-56 rounded-lg border border-border bg-popover p-1 shadow-xl">
+                  {cams.length === 0 && (
+                    <div className="px-2 py-1.5 text-[11px] text-muted-foreground">No cameras found</div>
+                  )}
+                  {cams.map((c) => (
+                    <button
+                      key={c.deviceId}
+                      onClick={() => {
+                        setZoomPip({ kind: "camera", value: c.deviceId, label: c.label, x: 0.66, y: 0.6, w: 0.3 });
+                        setPipCamMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11px] text-foreground hover:bg-surface-hover"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-muted-foreground" /> {c.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* independent source picker */}

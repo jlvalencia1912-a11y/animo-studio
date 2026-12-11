@@ -175,10 +175,25 @@ interface EngineState {
     /** Whether the lower third renders on the Zoom output. Independent of
      *  the audience's own visibility — any combination is possible. */
     showLyrics: boolean;
+    /** Picture-in-picture layer: a secondary source composited in a small
+     *  box over the zoom base composition. "deck" = the current live slide
+     *  itself, miniature — the classic camera-fullscreen + slides-in-corner
+     *  arrangement (or its inverse). Position as fractions of the stage;
+     *  height follows width at 16:9. Applies in BOTH modes — it dresses the
+     *  zoom output regardless of what the base is mirroring. */
+    pip: {
+      kind: "camera" | "video" | "image" | "deck";
+      value: string;
+      label: string;
+      x: number;
+      y: number;
+      w: number;
+    } | null;
   };
   setZoomMode: (mode: "mirror" | "independent") => void;
   setZoomSource: (source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null) => void;
   setZoomShowLyrics: (v: boolean) => void;
+  setZoomPip: (pip: { kind: "camera" | "video" | "image" | "deck"; value: string; label: string; x: number; y: number; w: number } | null) => void;
   /** Bulk-insert generated slides (bible passages, songs) as ONE undo step. */
   insertSlides: (presentationId: string, slides: Slide[], afterSlideId?: string) => void;
   /** Push an ad-hoc slide straight to the audience output without any
@@ -1020,10 +1035,11 @@ export const useEngineStore = create<EngineState>()(
       removeCustomDesign: (id) =>
         set((s) => ({ customDesigns: s.customDesigns.filter((d) => d.id !== id) })),
 
-      zoom: { mode: "mirror", source: null, showLyrics: true },
+      zoom: { mode: "mirror", source: null, showLyrics: true, pip: null },
       setZoomMode: (mode) => set((s) => ({ zoom: { ...s.zoom, mode } })),
       setZoomSource: (source) => set((s) => ({ zoom: { ...s.zoom, source } })),
       setZoomShowLyrics: (v) => set((s) => ({ zoom: { ...s.zoom, showLyrics: v } })),
+      setZoomPip: (pip) => set((s) => ({ zoom: { ...s.zoom, pip } })),
       themes: BUILTIN_THEMES,
       hiddenBuiltinThemeIds: [],
 

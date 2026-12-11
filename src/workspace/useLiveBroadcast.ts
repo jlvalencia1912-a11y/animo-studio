@@ -104,6 +104,7 @@ export function buildPayload(): LivePayload | null {
       mode: s.zoom.mode,
       source: s.zoom.source ? { ...s.zoom.source } : null,
       showLyrics: s.zoom.showLyrics,
+      pip: s.zoom.pip ? { ...s.zoom.pip } : null,
     },
   };
 }

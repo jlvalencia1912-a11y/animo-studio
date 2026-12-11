@@ -86,7 +86,13 @@ export function ZoomWindow() {
         className="absolute"
         style={{ left: stage.x, top: stage.y, width: stage.width, height: stage.height }}
       >
-        <OutputComposition payload={composed} stageW={stage.width} stageH={stage.height} now={now} />
+        <OutputComposition
+          payload={composed}
+          stageW={stage.width}
+          stageH={stage.height}
+          now={now}
+          pip={payload?.zoom?.pip ?? null}
+        />
       </div>
     </div>
   );

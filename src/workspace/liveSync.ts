@@ -58,6 +58,14 @@ export interface LivePayload {
     mode: "mirror" | "independent";
     source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null;
     showLyrics: boolean;
+    pip: {
+      kind: "camera" | "video" | "image" | "deck";
+      value: string;
+      label: string;
+      x: number;
+      y: number;
+      w: number;
+    } | null;
   };
 }
 

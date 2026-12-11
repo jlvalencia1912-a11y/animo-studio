@@ -9,6 +9,7 @@ import { LyricOverlay } from "./LyricOverlay";
 import { OverlaySourceLayer } from "./OverlaySourceLayer";
 import { effectiveTimerState, liveTimerDisplaySeconds } from "../engine/timerRuntime";
 import type { LivePayload } from "./liveSync";
+import { ZoomPipLayer, type ZoomPip } from "./ZoomPipLayer";
 
 type TransitionKind = "cut" | "fade" | "slide-left" | "slide-up";
 
@@ -47,11 +48,15 @@ export function OutputComposition({
   stageW,
   stageH,
   now,
+  pip,
 }: {
   payload: LivePayload | null;
   stageW: number;
   stageH: number;
   now: number;
+  /** Zoom output only — the audience never passes this, so the PIP layer
+   *  can never leak onto the congregation's screen. */
+  pip?: ZoomPip | null;
 }) {
   const slide = payload?.isLive ? payload.slide : null;
   const lyrics = payload?.lyrics;
@@ -134,6 +139,12 @@ export function OutputComposition({
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Layer 3: zoom picture-in-picture — below the lyrics so the lower
+          third always reads clean, above everything else. Hidden during
+          blackout like the rest of the content. */}
+      {pip && !payload?.blackout && !payload?.clearAll && (
+        <ZoomPipLayer pip={pip} payload={payload} stageW={stageW} stageH={stageH} now={now} />
+      )}
       {/* Layer 4: the lyric overlay — independent of the slide beneath.
           Fades in when the song starts and out after the last line; line
           steps inside it are pure text swaps, so nothing underneath ever
