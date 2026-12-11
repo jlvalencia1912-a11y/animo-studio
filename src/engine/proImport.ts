@@ -129,7 +129,15 @@ function rtfPayload(rtf: string): string {
   tail = tail
     .replace(/\\par\b ?/g, "\n")
     .replace(/\\line\b ?/g, "\n")
-    .replace(/\\u(\d+)\??/g, (_, n) => String.fromCharCode(parseInt(n, 10)))
+    // RTF \uN escapes carry a delimiter space and ONE substitution byte for
+    // non-unicode readers — both must be consumed or the substitute (often
+    // "?") leaks into the lyric text: "hon\u8217 ?rable" must decode to
+    // "hon'rable", not "hon' ?rable". Negative values wrap at 65536.
+    .replace(/\\u(-?\d+) ?[\s\S]?/g, (_, n) => {
+      let code = parseInt(n, 10);
+      if (code < 0) code += 65536;
+      return String.fromCharCode(code);
+    })
     .replace(/\\([{}\\])/g, "$1")
     .replace(/\\'([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
     .replace(/\\[a-zA-Z]+-?\d* ?/g, "");

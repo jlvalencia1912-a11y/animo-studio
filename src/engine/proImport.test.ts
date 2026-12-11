@@ -26,6 +26,16 @@ describe("parseProFile (real library files)", () => {
     }
   });
 
+  it.skipIf(!hasLib)("decodes curly apostrophes without leaking substitution chars", () => {
+    // Regression: RTF \uN escapes carry a delimiter space and one substitution
+    // byte. If not both consumed, "hon\u8217 ?rable" surfaces as "hon' ?rable"
+    // — the question-mark corruption across the library.
+    const song = parseProFile(new Uint8Array(readFileSync(`${LIB}/New Song Lyrics/1.pro`)));
+    const line = song.slides[1]?.lines[0] ?? "";
+    expect(line).toBe("Sabbath is the seventh day, holy and hon\u2019rable.");
+    expect(line).not.toContain("?");
+  });
+
   it.skipIf(!hasLib)("Appendix 55: badge text filtered, lines intact", () => {
     const song = parseProFile(new Uint8Array(readFileSync(`${LIB}/Appendix/55.pro`)));
     expect(song.title).toBe("Young Adults of Melchizedek");
