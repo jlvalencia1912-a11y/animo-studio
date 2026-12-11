@@ -92,12 +92,11 @@ export function AudienceWindow() {
         getCurrentWindow()
           .setFullscreen(false)
           .catch(() => {});
-      } else if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Forward every other key raw — the operator's configured mappings
+        // decide what it means, so any clicker button works from here.
         e.preventDefault();
-        emitAudienceNav("next");
-      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
-        e.preventDefault();
-        emitAudienceNav("prev");
+        emitAudienceNav(e.key, e.code);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -126,6 +125,7 @@ export function AudienceWindow() {
     payload?.isLive &&
     lyrics &&
     lyrics.index < lyrics.lines.length &&
+    !payload?.lyricsHidden &&
     !payload?.blackout &&
     !payload?.clearAll
   );

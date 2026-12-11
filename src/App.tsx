@@ -15,6 +15,7 @@ import { AddFromLinkDialog } from "./components/AddFromLinkDialog";
 import { VideoOverlay } from "./components/VideoOverlay";
 import { useAppStore } from "./store";
 import { play, pause, seek, next, prev, initMediaPort } from "./lib/player";
+import { handleRemoteKey } from "./workspace/remoteControl";
 import { startBridge } from "./lib/bridge";
 import { startFileDropListener } from "./lib/dnd";
 import { stopRecording } from "./lib/recorder";
@@ -61,6 +62,39 @@ function RecordingBadge() {
   );
 }
 
+/** Always-visible remote control mode — the operator must never wonder what
+ *  the clicker is driving mid-service. Click cycles the modes; details and
+ *  button mappings live in Settings → Presentation remote. */
+function RemoteModeChip() {
+  const mode = useAppStore((s) => s.remote.mode);
+  const setRemoteMode = useAppStore((s) => s.setRemoteMode);
+  const ORDER = ["auto", "lyrics", "presentation", "media"] as const;
+  const LABEL: Record<(typeof ORDER)[number], string> = {
+    auto: "Auto",
+    lyrics: "Lyrics",
+    presentation: "Present",
+    media: "Media",
+  };
+  return (
+    <button
+      onClick={() => {
+        const i = ORDER.indexOf(mode);
+        setRemoteMode(ORDER[(i + 1) % ORDER.length]);
+      }}
+      title={`Remote mode: ${LABEL[mode]} — click to change. Mappings in Settings → Presentation remote`}
+      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition ${
+        mode === "auto"
+          ? "border-border text-muted-foreground hover:text-foreground"
+          : "border-accent bg-accent/15 text-accent"
+      }`}
+    >
+      <span className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
+      Remote: {LABEL[mode]}
+    </button>
+  );
+}
+
+
 export function App() {
   const {
     scanning,
@@ -98,11 +132,8 @@ export function App() {
   // opening — the clicker must work regardless).
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    onAudienceNav((direction) => {
-      const st = useEngineStore.getState();
-      if (!st.live.isLive) return;
-      if (direction === "next") st.liveNext();
-      else st.livePrev();
+    onAudienceNav((key, code) => {
+      handleRemoteKey(key, code);
     }).then((fn) => {
       unlisten = fn;
     });
@@ -120,15 +151,7 @@ export function App() {
         !!t &&
         (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
       if (typing) return;
-      const st = useEngineStore.getState();
-      if (!st.live.isLive) return;
-      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
-        e.preventDefault();
-        st.liveNext();
-      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
-        e.preventDefault();
-        st.livePrev();
-      }
+      if (handleRemoteKey(e.key, e.code)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -216,6 +239,14 @@ export function App() {
       }
       const s = useAppStore.getState();
       if (s.module !== "media") return;
+      // The remote config is the single authority on its keys — when a
+      // clicker button is mapped, the media shortcuts must not double-fire
+      // (the directive's no-conflicting-listeners rule).
+      const rc = s.remote;
+      const claimed = [...rc.nextKeys, ...rc.prevKeys, ...rc.hideKeys].some(
+        (k) => k.key === e.key || (k.code !== "" && k.code === e.code),
+      );
+      if (claimed) return;
       switch (e.code) {
         case "Space":
           e.preventDefault();
@@ -280,6 +311,7 @@ export function App() {
               {scanProgress.total > 0 ? ` / ${scanProgress.total}` : ""}
             </span>
           )}
+          <RemoteModeChip />
           <button
             onClick={openMiniPlayer}
             aria-label="Open mini player"

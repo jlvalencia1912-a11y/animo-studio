@@ -12,6 +12,7 @@ import {
   Square,
 } from "lucide-react";
 import { useAppStore } from "../store";
+import { RemoteSection } from "./RemoteSection";
 import { Modal } from "./Modal";
 import { scanLibrary } from "../lib/library";
 import { setOutputDevice, setMicMonitoring, getAudioElement } from "../lib/player";
@@ -114,6 +115,7 @@ export function SettingsPanel() {
   return (
     <Modal open={showSettings} title="Settings" onClose={() => setShowSettings(false)} wide>
       <div className="flex flex-col gap-6">
+        <RemoteSection />
         {/* Monitored folders */}
         <section>
           <div className="mb-2 flex items-center justify-between">

@@ -29,6 +29,45 @@ export type DropTarget =
   | { kind: "reorder"; beforeId: string | null }
   | { kind: "view" };
 
+/** One remote/keyboard button as captured: matched on either field, since
+ *  clickers vary — some send key values, others only distinct codes. */
+export interface RemoteKey {
+  key: string;
+  code: string;
+}
+
+export type RemoteMode = "auto" | "lyrics" | "presentation" | "media";
+
+export interface RemoteConfig {
+  /** What the remote's next/prev buttons drive:
+   *  auto = lyrics while visible, deck otherwise (recommended);
+   *  lyrics = lyric lines only; presentation = deck only, lyrics ride along;
+   *  media = media player track control. */
+  mode: RemoteMode;
+  nextKeys: RemoteKey[];
+  prevKeys: RemoteKey[];
+  /** The optional third clicker button: hide/show the lower third. */
+  hideKeys: RemoteKey[];
+}
+
+const rk = (key: string, code: string): RemoteKey => ({ key, code });
+
+export const DEFAULT_REMOTE: RemoteConfig = {
+  mode: "auto",
+  nextKeys: [
+    rk("ArrowRight", "ArrowRight"),
+    rk("ArrowDown", "ArrowDown"),
+    rk("PageDown", "PageDown"),
+    rk(" ", "Space"),
+  ],
+  prevKeys: [
+    rk("ArrowLeft", "ArrowLeft"),
+    rk("ArrowUp", "ArrowUp"),
+    rk("PageUp", "PageUp"),
+  ],
+  hideKeys: [],
+};
+
 interface AppState {
   // Library
   tracks: Track[];
@@ -82,6 +121,10 @@ interface AppState {
    *  more modules (themes/stage) arrive in later milestones. */
   module: "present" | "media" | "timer" | "songs";
   setModule: (m: "present" | "media" | "timer" | "songs") => void;
+  remote: RemoteConfig;
+  setRemoteMode: (mode: RemoteMode) => void;
+  setRemoteKeys: (action: "next" | "prev" | "hide", keys: RemoteKey[]) => void;
+  resetRemote: () => void;
   view: ViewMode;
   search: string;
   sortBy: "title" | "artist" | "album" | "addedAt" | "trackNumber";
@@ -251,6 +294,18 @@ export const useAppStore = create<AppState>()(
 
       module: "present",
       setModule: (m) => set({ module: m }),
+      remote: DEFAULT_REMOTE,
+      setRemoteMode: (mode) => set((s) => ({ remote: { ...s.remote, mode } })),
+      setRemoteKeys: (action, keys) =>
+        set((s) => ({
+          remote: {
+            ...s.remote,
+            nextKeys: action === "next" ? keys : s.remote.nextKeys,
+            prevKeys: action === "prev" ? keys : s.remote.prevKeys,
+            hideKeys: action === "hide" ? keys : s.remote.hideKeys,
+          },
+        })),
+      resetRemote: () => set({ remote: DEFAULT_REMOTE }),
       view: { kind: "all" },
       search: "",
       sortBy: "title",
@@ -597,6 +652,7 @@ export const useAppStore = create<AppState>()(
         history: s.history,
         tracks: s.tracks,
         settings: s.settings,
+        remote: s.remote,
         volume: s.volume,
         repeat: s.repeat,
         shuffle: s.shuffle,

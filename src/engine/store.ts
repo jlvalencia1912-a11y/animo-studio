@@ -76,6 +76,9 @@ interface EngineState {
       lines: { text: string; isTitle: boolean }[];
       index: number;
     };
+    /** Remote-mappable hide/show for the lower third: the song position is
+     *  fully preserved while hidden — unlike stop, this is a toggle. */
+    lyricsHidden?: boolean;
     /** Locked overlay source — what sits UNDER the lyrics instead of the
      *  deck when the operator picks one (a video file, an image, or a live
      *  camera). Null = FOLLOW PRESENT: the deck slide is the underneath.
@@ -166,6 +169,14 @@ interface EngineState {
   /** Lock an overlay source under the lyrics (video/image/camera) — or
    *  null to return to FOLLOW PRESENT, where the deck is the underneath. */
   setOverlaySource: (source: { kind: "video" | "image" | "camera"; value: string; label: string; muted?: boolean } | null) => void;
+  /** Toggle the lower third's visibility without losing the song position —
+   *  the presentation remote's optional third button. */
+  lyricsToggleHidden: () => void;
+  /** Deck-only navigation for the remote's PRESENTATION mode: steps the
+   *  underlying deck even while lyrics are visible (they ride along per
+   *  FOLLOW PRESENT). liveNext/livePrev never touch the deck then. */
+  liveNextDeck: () => void;
+  livePrevDeck: () => void;
 
   // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
   themes: Theme[];
@@ -1170,6 +1181,7 @@ export const useEngineStore = create<EngineState>()(
                 index: Math.max(0, Math.min(lines.length - 1, startIndex)),
               },
               timer: freshLiveTimer(),
+              lyricsHidden: false,
               tick: st.live.tick + 1,
             },
           };
@@ -1200,6 +1212,61 @@ export const useEngineStore = create<EngineState>()(
         set((st) => ({
           live: { ...st.live, source, tick: st.live.tick + 1 },
         })),
+
+      lyricsToggleHidden: () =>
+        set((st) => {
+          if (!st.live.lyrics) return st;
+          return {
+            live: { ...st.live, lyricsHidden: !st.live.lyricsHidden, tick: st.live.tick + 1 },
+          };
+        }),
+
+      // Deck-only copies of the liveNext/livePrev deck branches — the lyric
+      // overlay is neither stepped nor cleared, it rides along untouched.
+      liveNextDeck: () =>
+        set((st) => {
+          if (navThrottled()) return st;
+          if (!st.live.presentationId && st.live.adhocSlides?.length) {
+            const len = st.live.adhocSlides.length;
+            const next = Math.min(len, st.live.slideIndex + 1);
+            if (next === st.live.slideIndex) return st;
+            if (next === len) {
+              return {
+                live: { ...st.live, slideIndex: len, tick: st.live.tick + 1, mediaPlaying: null, slide: null, timer: freshLiveTimer() },
+              };
+            }
+            return {
+              live: { ...st.live, slideIndex: next, tick: st.live.tick + 1, mediaPlaying: null, slide: cloneSlide(st.live.adhocSlides[next]), timer: freshLiveTimer() },
+            };
+          }
+          const pres = st.presentations.find((p) => p.id === st.live.presentationId);
+          if (!pres) return st;
+          const next = Math.min(pres.slides.length - 1, st.live.slideIndex + 1);
+          if (next === st.live.slideIndex) return st;
+          return {
+            live: { ...st.live, slideIndex: next, tick: st.live.tick + 1, mediaPlaying: null, slide: cloneSlide(pres.slides[next]), timer: freshLiveTimer() },
+          };
+        }),
+
+      livePrevDeck: () =>
+        set((st) => {
+          if (navThrottled()) return st;
+          if (!st.live.presentationId && st.live.adhocSlides?.length) {
+            const len = st.live.adhocSlides.length;
+            const prev = st.live.slideIndex >= len ? len - 1 : Math.max(0, st.live.slideIndex - 1);
+            if (prev === st.live.slideIndex) return st;
+            return {
+              live: { ...st.live, slideIndex: prev, tick: st.live.tick + 1, mediaPlaying: null, slide: cloneSlide(st.live.adhocSlides[prev]), timer: freshLiveTimer() },
+            };
+          }
+          const pres = st.presentations.find((p) => p.id === st.live.presentationId);
+          if (!pres) return st;
+          const prev = Math.max(0, st.live.slideIndex - 1);
+          if (prev === st.live.slideIndex) return st;
+          return {
+            live: { ...st.live, slideIndex: prev, tick: st.live.tick + 1, mediaPlaying: null, slide: cloneSlide(pres.slides[prev]), timer: freshLiveTimer() },
+          };
+        }),
 
     }),
     {
