@@ -22,7 +22,7 @@ const INTERVAL_MS = 50; // 20 fps — smooth enough for PIP/fullscreen use, chea
 /** Main window only: owns the cameras and serves frames to output windows. */
 export function useCameraHub() {
   useEffect(() => {
-    const refs = new Map<string, number>();
+    const refs = new Map<string, Set<string>>();
     const loops = new Map<string, () => void>();
 
     const start = async (deviceId: string) => {
@@ -63,19 +63,25 @@ export function useCameraHub() {
       loops.delete(deviceId);
     };
 
-    const unlistenAcq = listen<{ deviceId: string }>(ACQUIRE, (e) => {
+    const unlistenAcq = listen<{ deviceId: string; consumer: string }>(ACQUIRE, (e) => {
       const id = e.payload.deviceId;
-      refs.set(id, (refs.get(id) ?? 0) + 1);
-      start(id).catch(() => {});
+      // Refcount by CONSUMER IDENTITY: consumers heartbeat their request to
+      // survive races, so counting raw requests would inflate without bound.
+      // A repeated acquire from the same consumer is a no-op.
+      const set = refs.get(id) ?? new Set<string>();
+      const isNew = !set.has(e.payload.consumer);
+      set.add(e.payload.consumer);
+      refs.set(id, set);
+      if (isNew) start(id).catch(() => {});
     });
-    const unlistenRel = listen<{ deviceId: string }>(RELEASE, (e) => {
+    const unlistenRel = listen<{ deviceId: string; consumer: string }>(RELEASE, (e) => {
       const id = e.payload.deviceId;
-      const n = (refs.get(id) ?? 1) - 1;
-      if (n <= 0) {
+      const set = refs.get(id);
+      if (!set) return;
+      set.delete(e.payload.consumer);
+      if (set.size === 0) {
         refs.delete(id);
         stop(id);
-      } else {
-        refs.set(id, n);
       }
     });
 
@@ -88,11 +94,11 @@ export function useCameraHub() {
 }
 
 /** Output windows: request frames for a camera and receive them here. */
-export function requestCameraFrames(deviceId: string): void {
-  emitTo("main", ACQUIRE, { deviceId }).catch(() => {});
+export function requestCameraFrames(deviceId: string, consumer: string): void {
+  emitTo("main", ACQUIRE, { deviceId, consumer }).catch(() => {});
 }
-export function releaseCameraFrames(deviceId: string): void {
-  emitTo("main", RELEASE, { deviceId }).catch(() => {});
+export function releaseCameraFrames(deviceId: string, consumer: string): void {
+  emitTo("main", RELEASE, { deviceId, consumer }).catch(() => {});
 }
 export function onCameraFrames(cb: (deviceId: string, data: string) => void): Promise<() => void> {
   return listen<{ deviceId: string; data: string }>(FRAMES, (e) => cb(e.payload.deviceId, e.payload.data));

@@ -3,7 +3,7 @@
 // window shares one direct stream per device; output windows render frames
 // the hub forwards. So no matter how many slides, previews, PIPs and
 // outputs show the same camera at once, the device is opened exactly once.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { acquireCamera, releaseCamera } from "../../../workspace/cameraStream";
 import { requestCameraFrames, releaseCameraFrames, onCameraFrames } from "../../../workspace/cameraHub";
@@ -20,9 +20,15 @@ function RemoteCameraVideo({
   className: string;
 }) {
   const [frame, setFrame] = useState<string | null>(null);
+  const consumer = useMemo(() => Math.random().toString(36).slice(2), []);
   useEffect(() => {
     setFrame(null);
-    requestCameraFrames(deviceId);
+    // Heartbeat acquire: a one-shot request can race the hub's startup (or
+    // land while the hub is mid-teardown) and be lost forever. Re-asking
+    // every couple of seconds is idempotent and cheap, and makes the pipe
+    // self-healing no matter which window appears first.
+    requestCameraFrames(deviceId, consumer);
+    const beat = setInterval(() => requestCameraFrames(deviceId, consumer), 2500);
     let unlisten: (() => void) | undefined;
     onCameraFrames((id, data) => {
       if (id === deviceId) setFrame(data);
@@ -30,10 +36,11 @@ function RemoteCameraVideo({
       unlisten = fn;
     });
     return () => {
-      releaseCameraFrames(deviceId);
+      clearInterval(beat);
+      releaseCameraFrames(deviceId, consumer);
       unlisten?.();
     };
-  }, [deviceId]);
+  }, [deviceId, consumer]);
   if (!frame) {
     return (
       <div className={`flex items-center justify-center bg-black ${className}`}>
@@ -69,14 +76,21 @@ export function CameraVideo({
   const [failed, setFailed] = useState(false);
   const [useRemote, setUseRemote] = useState(false);
 
+  const isMain = getCurrentWindow().label === "main";
+
   useEffect(() => {
+    // Output windows NEVER open the device: wireless/continuity cameras
+    // can't serve concurrent streams, and even USB devices degrade when
+    // shared — single acquisition is the only correct design. The hub's
+    // forwarded frames are their one and only source.
+    if (!isMain) {
+      setUseRemote(true);
+      return;
+    }
     if (useRemote) return;
     let cancelled = false;
     setFailed(false);
-    // Direct acquisition first — macOS happily opens one camera in several
-    // windows at once, and direct video is full-frame-rate with zero encode
-    // cost. Only when the OS refuses (some cameras/windows combinations are
-    // single-consumer) do we fall back to the hub's forwarded frames.
+    // Main window: share the hub's own stream directly — zero extra cost.
     acquireCamera(deviceId)
       .then((s) => {
         if (cancelled) {
@@ -94,7 +108,7 @@ export function CameraVideo({
       cancelled = true;
       releaseCamera(deviceId);
     };
-  }, [deviceId, useRemote]);
+  }, [deviceId, useRemote, isMain]);
 
   if (useRemote) {
     return (
