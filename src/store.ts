@@ -65,7 +65,9 @@ export const DEFAULT_REMOTE: RemoteConfig = {
     rk("ArrowUp", "ArrowUp"),
     rk("PageUp", "PageUp"),
   ],
-  hideKeys: [],
+  // Logitech-style clickers send "b" or "." for their blank-screen button —
+  // pre-mapped so the third button works out of the box for most remotes.
+  hideKeys: [rk("b", "KeyB"), rk(".", "Period")],
 };
 
 interface AppState {
@@ -712,6 +714,14 @@ export const useAppStore = create<AppState>()(
           tracks,
           // Fill new settings keys with defaults for existing saved settings
           settings: { ...current.settings, ...p.settings },
+          // Remote: a persisted config with an empty hide list predates the
+          // blank-screen defaults — backfill them (a deliberately emptied
+          // list is indistinguishable, but harmless: worst case the user
+          // removes them again).
+          remote:
+            p.remote && p.remote.hideKeys && p.remote.hideKeys.length === 0
+              ? { ...p.remote, hideKeys: current.remote.hideKeys }
+              : (p.remote ?? current.remote),
         };
       },
     },
