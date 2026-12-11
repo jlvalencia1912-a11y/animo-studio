@@ -27,6 +27,7 @@ import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
 import { SongsModule } from "./modules/SongsModule";
 import { OutputsModule } from "./modules/OutputsModule";
+import { useCameraHub } from "./workspace/cameraHub";
 import { useEngineStore } from "./engine/store";
 import { useLiveBroadcast } from "./workspace/useLiveBroadcast";
 import { onAudienceNav } from "./workspace/liveSync";
@@ -123,6 +124,9 @@ export function App() {
   useEffect(() => {
     invoke("set_close_to_tray", { enabled: settings.closeToTray }).catch(() => {});
   }, [settings.closeToTray]);
+
+  // Own every camera once and forward frames to the output windows.
+  useCameraHub();
 
   // The live broadcast must run no matter which module is open — it lived
   // in the workspace before, so switching to Songs silently froze the

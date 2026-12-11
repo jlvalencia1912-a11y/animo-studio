@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { acquireCamera, releaseCamera } from "./cameraStream";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { requestCameraFrames, releaseCameraFrames, onCameraFrames } from "./cameraHub";
 
 export interface OverlaySource {
   kind: "video" | "image" | "camera";
@@ -14,7 +16,52 @@ export interface OverlaySource {
   muted?: boolean;
 }
 
+function RemoteCameraFeed({ deviceId }: { deviceId: string }) {
+  const [frame, setFrame] = useState<string | null>(null);
+  useEffect(() => {
+    setFrame(null);
+    requestCameraFrames(deviceId);
+    let unlisten: (() => void) | undefined;
+    onCameraFrames((id, data) => {
+      if (id === deviceId) setFrame(data);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      releaseCameraFrames(deviceId);
+      unlisten?.();
+    };
+  }, [deviceId]);
+  if (!frame) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-black">
+        <div className="text-center text-white/50" style={{ fontSize: "1.4vw" }}>
+          Connecting to camera…
+        </div>
+      </div>
+    );
+  }
+  return (
+    <img
+      src={frame}
+      className="absolute inset-0 h-full w-full object-cover"
+      alt=""
+      draggable={false}
+    />
+  );
+}
+
 function CameraFeed({ deviceId }: { deviceId: string }) {
+  // The main window owns the cameras — it uses the shared stream directly.
+  // Every other window renders frames forwarded by the hub, so the device
+  // is only ever opened once no matter how many outputs show it.
+  if (getCurrentWindow().label !== "main") {
+    return <RemoteCameraFeed deviceId={deviceId} />;
+  }
+  return <LocalCameraFeed deviceId={deviceId} />;
+}
+
+function LocalCameraFeed({ deviceId }: { deviceId: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
 
