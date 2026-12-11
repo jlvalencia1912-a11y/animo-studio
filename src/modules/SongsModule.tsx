@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, ArrowRight, MonitorPlay, Image as ImageIcon, X } from "lucide-react";
+import { ListMusic, Plus, Search, Trash2, ChevronUp, ChevronDown, ArrowRight, MonitorPlay, Image as ImageIcon, X, Square } from "lucide-react";
 import { useAppStore } from "../store";
 import { useEngineStore } from "../engine/store";
 import { songSlides, songSlideForSection } from "../engine/content";
@@ -128,6 +128,7 @@ export function SongsModule() {
   const importSongs = useEngineStore((s) => s.importSongs);
   const sendSongLive = useEngineStore((s) => s.sendSongLive);
   const lyricsGoTo = useEngineStore((s) => s.lyricsGoTo);
+  const lyricsStop = useEngineStore((s) => s.lyricsStop);
   const liveLyricsSongId = useEngineStore((s) => s.live.lyrics?.songId);
   const liveLyricsIndex = useEngineStore((s) => s.live.lyrics?.index);
   const liveIsLive = useEngineStore((s) => s.live.isLive);
@@ -403,6 +404,16 @@ export function SongsModule() {
               <MonitorPlay className="h-4 w-4" />
               Send song live
             </button>
+            {liveIsLive && liveLyricsSongId && (
+              <button
+                onClick={() => lyricsStop()}
+                title="End the lyrics now — the banner fades out without stepping through the remaining lines"
+                className="flex items-center gap-2 rounded-lg border border-danger/50 px-3 py-2 text-xs font-medium text-danger transition hover:bg-danger/10"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                Stop lyrics
+              </button>
+            )}
             <button
               onClick={() => {
                 if (window.confirm(`Delete "${song.title}"? This cannot be undone.`)) {

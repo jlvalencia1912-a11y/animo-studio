@@ -147,6 +147,10 @@ interface EngineState {
   /** Jump the live lyric overlay to a specific line — clicking a line in the
    *  Songs panel while that song is live. */
   lyricsGoTo: (index: number) => void;
+  /** Dismiss the live lyric overlay immediately (fades out on the audience
+   *  screen) — for ending a song early without stepping through every
+   *  remaining line. The underlying slide/deck is untouched. */
+  lyricsStop: () => void;
 
   // --- Milestone H: themes (persisted) — reskin slides without touching layout ---
   themes: Theme[];
@@ -1169,6 +1173,12 @@ export const useEngineStore = create<EngineState>()(
               tick: st.live.tick + 1,
             },
           };
+        }),
+
+      lyricsStop: () =>
+        set((st) => {
+          if (!st.live.lyrics) return st;
+          return { live: { ...st.live, lyrics: undefined, tick: st.live.tick + 1 } };
         }),
 
     }),
