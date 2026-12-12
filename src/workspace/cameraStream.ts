@@ -55,6 +55,47 @@ export function rememberCameraLabel(deviceId: string, label: string) {
   }
 }
 
+// --- Device visibility management -----------------------------------------
+// Any video-input device enumerates as a camera; operators pick which ones
+// appear in the app and hide the rest (virtual capture cables, screen
+// capture devices, spare webcams...). Persisted per machine.
+const HIDDEN_STORAGE_KEY = "animo-hidden-cameras-v1";
+let hiddenIds: Set<string> | null = null;
+
+function loadHidden(): Set<string> {
+  if (hiddenIds) return hiddenIds;
+  hiddenIds = new Set<string>();
+  try {
+    const raw = localStorage.getItem(HIDDEN_STORAGE_KEY);
+    if (raw) {
+      for (const id of JSON.parse(raw) as string[]) hiddenIds.add(id);
+    }
+  } catch {
+    // ignore
+  }
+  return hiddenIds;
+}
+
+export function getHiddenCameraIds(): Set<string> {
+  return new Set(loadHidden());
+}
+
+export function setCameraHidden(deviceId: string, hidden: boolean): void {
+  const set = loadHidden();
+  if (hidden) set.add(deviceId);
+  else set.delete(deviceId);
+  try {
+    localStorage.setItem(HIDDEN_STORAGE_KEY, JSON.stringify([...set]));
+  } catch {
+    // ignore
+  }
+}
+
+/** Every video-input device, including hidden ones — for the manager UI. */
+export async function listAllCameras(): Promise<CamDevice[]> {
+  return enumerateCameras();
+}
+
 export function resolveCameraLabel(deviceId: string, explicitLabel?: string): string {
   hydrateLabels();
   if (explicitLabel && explicitLabel.trim()) {
@@ -81,7 +122,7 @@ function runSerializedWebkit<T>(fn: () => Promise<T>): Promise<T> {
  *  Crucially, never calls getUserMedia({ video: true }) if labels are
  *  already unlocked — calling a rogue probe stream in WKWebView mutes
  *  existing camera tracks. */
-export async function listCameras(): Promise<CamDevice[]> {
+async function enumerateCameras(): Promise<CamDevice[]> {
   hydrateLabels();
   const out: CamDevice[] = [];
   const seenNames = new Set<string>();
@@ -133,6 +174,13 @@ export async function listCameras(): Promise<CamDevice[]> {
   }
 
   return out;
+}
+
+/** Cameras visible to the operator — hidden devices filtered out. */
+export async function listCameras(): Promise<CamDevice[]> {
+  const all = await enumerateCameras();
+  const hidden = loadHidden();
+  return all.filter((c) => !hidden.has(c.deviceId));
 }
 
 // ============================================================================

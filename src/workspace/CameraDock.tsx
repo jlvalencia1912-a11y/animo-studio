@@ -5,10 +5,16 @@
 // like any other element). If the slide is live, the change is applied to
 // the output immediately — one click from preview to audience.
 import { useCallback, useEffect, useState } from "react";
-import { Camera, RefreshCw } from "lucide-react";
+import { Camera, Eye, EyeOff, RefreshCw, Settings2 } from "lucide-react";
 import { CameraVideo } from "../timer/components/Canvas/CameraVideo";
 import { useEngineStore } from "../engine/store";
-import { listCameras, type CamDevice } from "../workspace/cameraStream";
+import {
+  listCameras,
+  listAllCameras,
+  setCameraHidden,
+  getHiddenCameraIds,
+  type CamDevice,
+} from "../workspace/cameraStream";
 
 export function CameraDock() {
   const [cams, setCams] = useState<CamDevice[]>([]);
@@ -20,10 +26,26 @@ export function CameraDock() {
     }
   });
 
+  const [manage, setManage] = useState(false);
+  const [allCams, setAllCams] = useState<CamDevice[]>([]);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+
   const refreshCams = useCallback(async () => {
     const found = await listCameras();
     setCams(found);
+    const all = await listAllCameras();
+    setAllCams(all);
+    setHiddenIds(getHiddenCameraIds());
   }, []);
+
+  const toggleHidden = useCallback(
+    (cam: CamDevice) => {
+      const hidden = !hiddenIds.has(cam.deviceId);
+      setCameraHidden(cam.deviceId, hidden);
+      refreshCams();
+    },
+    [hiddenIds, refreshCams],
+  );
 
   useEffect(() => {
     refreshCams();
@@ -105,6 +127,25 @@ export function CameraDock() {
           tabIndex={0}
           onClick={(e) => {
             e.stopPropagation();
+            setOpen((v) => {
+              if (!v) {
+                try { localStorage.setItem("animo-cameras-open", "true"); } catch { /* ignore */ }
+              }
+              return true;
+            });
+            setManage((m) => !m);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && setManage((m) => !m)}
+          className={`rounded p-0.5 hover:bg-border ${manage ? "text-accent" : ""}`}
+          title="Manage devices — choose which cameras appear"
+        >
+          <Settings2 className="h-3 w-3" />
+        </span>
+        <span
+          role="button"
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation();
             refreshCams();
           }}
           onKeyDown={(e) => e.key === "Enter" && refreshCams()}
@@ -114,6 +155,38 @@ export function CameraDock() {
           <RefreshCw className="h-3 w-3" />
         </span>
       </button>
+      {open && manage && (
+        <div className="mx-3 mb-2 rounded-lg border border-border bg-surface-elevated p-2">
+          <div className="mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+            All video devices — click to show/hide
+          </div>
+          <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
+            {allCams.length === 0 && (
+              <span className="py-1 text-[10px] text-muted-foreground">No video devices detected</span>
+            )}
+            {allCams.map((cam) => {
+              const hidden = hiddenIds.has(cam.deviceId);
+              return (
+                <button
+                  key={cam.deviceId}
+                  onClick={() => toggleHidden(cam)}
+                  className={`flex items-center gap-2 rounded-md px-2 py-1 text-left text-[10px] transition ${
+                    hidden
+                      ? "text-muted-foreground/60 hover:bg-border/60"
+                      : "text-foreground hover:bg-border"
+                  }`}
+                >
+                  {hidden ? <EyeOff className="h-3 w-3 shrink-0" /> : <Eye className="h-3 w-3 shrink-0 text-accent" />}
+                  <span className={`flex-1 truncate ${hidden ? "line-through" : ""}`}>{cam.label}</span>
+                  <span className="text-[8px] uppercase tracking-wider text-muted-foreground">
+                    {hidden ? "hidden" : "shown"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {open && (
         <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto px-3 pb-3">
           {cams.length === 0 && (

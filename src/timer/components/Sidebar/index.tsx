@@ -1,49 +1,40 @@
 import { useAppStore } from "../../store";
-import { TimerPanel } from "./TimerPanel";
-import { MessagePanel } from "./MessagePanel";
 import { TitlePanel } from "./TitlePanel";
 import { BackgroundPanel } from "./BackgroundPanel";
-import { MediaPanel } from "./MediaPanel";
 import { ObjectsPanel } from "./ObjectsPanel";
-import { PresetsPanel } from "./PresetsPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { BiblePanel } from "./BiblePanel";
-import { SongsPanel } from "./SongsPanel";
-import { LivePanel } from "./LivePanel";
 import { Button } from "../common/Button";
 import {
-  Clock,
-  Type,
   Heading,
   Image as ImageIcon,
-  Monitor,
   Shapes,
-  FolderOpen,
   Settings,
   ChevronLeft,
   ChevronRight,
   BookOpen,
-  Music,
-  Eye,
 } from "lucide-react";
 
+// Redundant panels removed: timer/message/media/new-song/live-visibility/presets
+// are all covered natively in the Present workspace (timer objects, text,
+// media import, the Songs module, live visibility control, and themes).
+// What remains is what the countdown timer uniquely owns.
 const tabs = [
-  { id: "timer", label: "Timer", icon: Clock },
-  { id: "message", label: "Message", icon: Type },
   { id: "title", label: "Title", icon: Heading },
   { id: "background", label: "Background", icon: ImageIcon },
-  { id: "media", label: "Media", icon: Monitor },
   { id: "bible", label: "Bible", icon: BookOpen },
-  { id: "songs", label: "Songs", icon: Music },
   { id: "objects", label: "Objects", icon: Shapes },
-  { id: "live", label: "Live", icon: Eye },
-  { id: "presets", label: "Presets", icon: FolderOpen },
   { id: "settings", label: "Settings", icon: Settings },
 ] as const;
+
+const VALID_TAB_IDS = new Set<string>(tabs.map((t) => t.id));
 
 export function Sidebar() {
   const { settings, editor, setTab, updateSettings } = useAppStore();
   const open = settings.sidebarOpen;
+  // Persisted editor state may still name a removed tab — coerce the
+  // display to Title without disturbing the store.
+  const activeTab = VALID_TAB_IDS.has(editor.tab) ? editor.tab : "title";
 
   return (
     <div
@@ -75,7 +66,7 @@ export function Sidebar() {
         <div className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border py-2">
           {tabs.map((tab) => {
             const Icon = tab.icon;
-            const active = editor.tab === tab.id;
+            const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -97,21 +88,15 @@ export function Sidebar() {
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="border-b border-border px-4 py-3">
               <h2 className="font-semibold text-foreground">
-                {tabs.find((t) => t.id === editor.tab)?.label}
+                {tabs.find((t) => t.id === activeTab)?.label}
               </h2>
             </div>
             <div className="flex-1 overflow-y-auto">
-              {editor.tab === "timer" && <TimerPanel />}
-              {editor.tab === "message" && <MessagePanel />}
-              {editor.tab === "title" && <TitlePanel />}
-              {editor.tab === "background" && <BackgroundPanel />}
-              {editor.tab === "media" && <MediaPanel />}
-              {editor.tab === "objects" && <ObjectsPanel />}
-              {editor.tab === "presets" && <PresetsPanel />}
-              {editor.tab === "settings" && <SettingsPanel />}
-              {editor.tab === "bible" && <BiblePanel />}
-              {editor.tab === "songs" && <SongsPanel />}
-              {editor.tab === "live" && <LivePanel />}
+              {activeTab === "title" && <TitlePanel />}
+              {activeTab === "background" && <BackgroundPanel />}
+              {activeTab === "objects" && <ObjectsPanel />}
+              {activeTab === "settings" && <SettingsPanel />}
+              {activeTab === "bible" && <BiblePanel />}
             </div>
           </div>
         )}

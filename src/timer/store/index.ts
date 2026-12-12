@@ -179,7 +179,7 @@ export const useAppStore = create<State & Actions>()(
         activePresetId: initialPresets[0]?.id,
         selectedObjectId: undefined,
         selectedObjectIds: [],
-        tab: "timer",
+        tab: "title",
         presentationMode: false,
       },
       timerState: "idle",
