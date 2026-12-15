@@ -15,6 +15,9 @@ import { Input } from "../common/Input";
 import { pickMediaFile } from "../../utils/files";
 import { Button } from "../common/Button";
 import type { BackgroundConfig } from "../../types";
+import { presentationFromPreset } from "../../../engine/migrate";
+import { useEngineStore } from "../../../engine/store";
+import { useAppStore as usePlayerStore } from "../../../store";
 
 const originalBackgrounds = [
   { value: "aurora:aurora-1", label: "Aurora Blue" },
@@ -54,6 +57,10 @@ export function BackgroundPanel() {
 
   const background = usePanelDraft(preset.background, updateBackground, true);
   const [search, setSearch] = useState("");
+  const addPresentation = useEngineStore((s) => s.addPresentation);
+  const setActivePresentation = useEngineStore((s) => s.setActivePresentation);
+  const setModule = usePlayerStore((s) => s.setModule);
+  const [sendName, setSendName] = useState("");
   const [category, setCategory] = useState<BackgroundCategory>("All");
   const favorites = settings.backgroundFavorites ?? [];
   const recents = settings.recentBackgroundIds ?? [];
@@ -297,6 +304,35 @@ export function BackgroundPanel() {
             reader.readAsDataURL(file);
           }}
         />
+      </div>
+
+      <div className="rounded-xl border border-border bg-surface-elevated p-4">
+        <h3 className="text-sm font-semibold text-foreground">Send to Present</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Turn this canvas — background, timer, title, objects, exactly as
+          designed here — into a new presentation in the Present module.
+        </p>
+        <div className="mt-3 flex flex-col gap-2">
+          <Input
+            label="Presentation name"
+            value={sendName}
+            onChange={(e) => setSendName(e.target.value)}
+            placeholder={preset.name || "e.g. Sabbath countdown"}
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              const name = sendName.trim() || preset.name || "Untitled Presentation";
+              const presentation = presentationFromPreset({ ...preset, name });
+              const id = addPresentation(presentation);
+              setActivePresentation(id);
+              setModule("present");
+            }}
+          >
+            Create presentation
+          </Button>
+        </div>
       </div>
     </div>
   );

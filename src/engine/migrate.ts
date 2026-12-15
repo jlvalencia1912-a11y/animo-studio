@@ -50,10 +50,25 @@ export function presentationFromPreset(preset: Preset): Presentation {
 /** A blank presentation with one empty custom slide. */
 export function blankPresentation(name = "Untitled Presentation"): Presentation {
   const now = Date.now();
+  // DEFAULT_PRESET is the timer's demo scene — title, welcome message,
+  // countdown and clock all visible. A blank presentation must be genuinely
+  // empty: same canvas furniture, everything hidden.
+  const blank: Preset = {
+    ...DEFAULT_PRESET,
+    name: "Slide 1",
+    timer: { ...DEFAULT_PRESET.timer, visible: false },
+    message: { ...DEFAULT_PRESET.message, text: "", visible: false },
+    title: { ...DEFAULT_PRESET.title, text: "", visible: false },
+    clock: { ...DEFAULT_PRESET.clock, visible: false },
+    bible: { ...DEFAULT_PRESET.bible, enabled: false, visible: false },
+    song: { ...DEFAULT_PRESET.song, visible: false },
+    media: { ...DEFAULT_PRESET.media, enabled: false, visible: false },
+    objects: [],
+  };
   return {
     id: uid(),
     name,
-    slides: [presetToSlide({ ...DEFAULT_PRESET, name: "Slide 1" })],
+    slides: [presetToSlide(blank)],
     favorite: false,
     createdAt: now,
     updatedAt: now,

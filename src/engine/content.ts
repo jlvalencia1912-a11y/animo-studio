@@ -130,6 +130,28 @@ export function bibleSlidesFromPreset(preset: Preset, versesPerSlide = 1): Slide
   });
 }
 
+/** Same passage as ONE slide carrying every verse — live prev/next steps
+ *  through the verses inside the slide (navigateBiblePatch), so a service
+ *  deck stays one scripture slide instead of fragmenting into many. */
+export function bibleSlideFromPreset(preset: Preset, versesPerSlide = 1): Slide {
+  const per = Math.max(1, Math.min(5, versesPerSlide));
+  const slide = presetToSlide(preset);
+  slide.id = uid();
+  slide.kind = "bible";
+  slide.name = preset.bible.reference || "Scripture";
+  slide.bible = {
+    ...slide.bible,
+    reference: preset.bible.reference,
+    verses: preset.bible.verses,
+    currentVerseIndex: 0,
+    versesPerSlide: per,
+    enabled: true,
+    visible: true,
+  };
+  slide.objects = syncObjectsForBible(slide.objects, slide.bible, {});
+  return slide;
+}
+
 /** Generated lyric-slide furniture: the original banner artwork split into
  *  two transparent PNGs bundled with the app — the bottom strip and the
  *  sphere badge — plus text boxes positioned inside them. The strip image

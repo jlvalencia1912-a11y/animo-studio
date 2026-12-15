@@ -1,7 +1,7 @@
-import { MonitorPlay, Music, Timer, Settings, ListMusic, Share2 } from "lucide-react";
+import { MonitorPlay, Music, Timer, Settings, ListMusic, Share2, Clapperboard } from "lucide-react";
 import { useAppStore } from "../store";
 
-type ModuleId = "present" | "media" | "timer" | "songs" | "outputs";
+type ModuleId = "present" | "media" | "timer" | "songs" | "outputs" | "editor";
 
 const MODULES: { id: ModuleId; label: string; icon: typeof Music }[] = [
   { id: "present", label: "Present", icon: MonitorPlay },
@@ -9,6 +9,7 @@ const MODULES: { id: ModuleId; label: string; icon: typeof Music }[] = [
   { id: "songs", label: "Songs", icon: ListMusic },
   { id: "timer", label: "Timer", icon: Timer },
   { id: "outputs", label: "Outputs", icon: Share2 },
+  { id: "editor", label: "Editor", icon: Clapperboard },
 ];
 
 /** Narrow left rail for switching between application modules.

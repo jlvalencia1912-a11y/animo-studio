@@ -7,3 +7,4 @@ app-icon.png
 .DS_Store
 src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
+tsconfig.tsbuildinfo

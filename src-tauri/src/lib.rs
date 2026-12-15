@@ -13,6 +13,7 @@ use tauri::{Emitter, Manager};
 use walkdir::WalkDir;
 
 mod camera;
+mod video_editor;
 
 const AUDIO_EXTENSIONS: [&str; 5] = ["mp3", "flac", "wav", "aac", "m4a"];
 const VIDEO_EXTENSIONS: [&str; 4] = ["mp4", "mov", "m4v", "webm"];
@@ -1256,7 +1257,14 @@ pub fn run() {
             delete_bible_api_key,
             allow_bible_library_path,
             camera::list_native_cameras,
-            camera::camera_poll_frame
+            camera::camera_poll_frame,
+            video_editor::ve_probe,
+            video_editor::ve_thumbnail,
+            video_editor::ve_render_mp4,
+            video_editor::ve_render_gif,
+            video_editor::ve_cancel_job,
+            video_editor::ve_waveform,
+            video_editor::ve_list_fonts
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {

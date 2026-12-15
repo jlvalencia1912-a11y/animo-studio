@@ -242,6 +242,8 @@ interface EngineState {
 
   // Presentation CRUD
   createPresentation: (name?: string) => string;
+  /** Insert a fully-built presentation (timer/canvas send-to-present) and make it active. */
+  addPresentation: (p: Presentation) => string;
   /** Create a starter deck from a built-in service template. */
   createFromTemplate: (templateId: string) => string;
   duplicatePresentation: (id: string) => string | null;
@@ -336,6 +338,15 @@ export const useEngineStore = create<EngineState>()(
 
       createPresentation: (name) => {
         const p = blankPresentation(name);
+        set((s) => ({
+          presentations: [...s.presentations, p],
+          activePresentationId: p.id,
+          selectedSlideId: p.slides[0]?.id ?? null,
+        }));
+        return p.id;
+      },
+
+      addPresentation: (p) => {
         set((s) => ({
           presentations: [...s.presentations, p],
           activePresentationId: p.id,

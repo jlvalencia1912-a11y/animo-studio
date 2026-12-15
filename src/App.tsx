@@ -27,6 +27,7 @@ import { ModuleRail } from "./components/ModuleRail";
 import { PresentHome } from "./modules/PresentHome";
 import { SongsModule } from "./modules/SongsModule";
 import { OutputsModule } from "./modules/OutputsModule";
+import { VideoEditorModule } from "./modules/videoEditor/VideoEditorModule";
 import { useCameraHub } from "./workspace/cameraHub";
 import { useEngineStore } from "./engine/store";
 import { useLiveBroadcast } from "./workspace/useLiveBroadcast";
@@ -360,6 +361,8 @@ export function App() {
           <SongsModule />
         ) : module === "outputs" ? (
           <OutputsModule />
+        ) : module === "editor" ? (
+          <VideoEditorModule />
         ) : (
           <>
             <Sidebar />

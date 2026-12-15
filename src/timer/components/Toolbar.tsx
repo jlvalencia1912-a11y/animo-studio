@@ -144,59 +144,7 @@ export function Toolbar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleStart}
-          disabled={timerState === "running"}
-        >
-          <Play className="mr-1 h-4 w-4" />
-          {timerState === "paused" ? "Resume" : "Start"}
-        </Button>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={handlePause}
-          disabled={timerState !== "running"}
-        >
-          <Pause className="mr-1 h-4 w-4" /> Pause
-        </Button>
-        <Button variant="secondary" size="md" onClick={resetTimer}>
-          <RotateCcw className="mr-1 h-4 w-4" /> Reset
-        </Button>
 
-        <div className="mx-2 h-6 w-px bg-border" />
-
-        <Button variant="primary" size="md" onClick={publish}>
-          <Check className="mr-1 h-4 w-4" /> Apply
-        </Button>
-
-        <div className="mx-2 h-6 w-px bg-border" />
-
-        {!presenting ? (
-          <Button variant="primary" size="md" onClick={handlePresent}>
-            <Monitor className="mr-1 h-4 w-4" /> Present
-          </Button>
-        ) : (
-          <>
-            <Button variant="secondary" size="md" onClick={handleFullscreen}>
-              <Maximize className="mr-1 h-4 w-4" /> Full Screen
-            </Button>
-            {isFullscreen && (
-              <Button variant="secondary" size="md" onClick={handleWindowed}>
-                <Minimize className="mr-1 h-4 w-4" /> Windowed
-              </Button>
-            )}
-            <Button variant="secondary" size="md" onClick={handleNextMonitor}>
-              <MonitorUp className="mr-1 h-4 w-4" /> Next Display
-            </Button>
-            <Button variant="danger" size="md" onClick={handleExit}>
-              <X className="mr-1 h-4 w-4" /> Exit
-            </Button>
-          </>
-        )}
-      </div>
     </div>
   );
 }
